@@ -1,6 +1,6 @@
 import type { ChatMessage } from '../types/ai';
 import type { Bot } from '../types/bot';
-import { apiFetch } from './apiClient';
+import { apiFetch, UnauthorizedError } from './apiClient';
 
 export interface ImportReport {
   importedAgents: number;
@@ -12,6 +12,7 @@ export interface ImportReport {
 
 async function parseJson<T>(res: Response): Promise<T> {
   const data = (await res.json().catch(() => ({}))) as T & { error?: string };
+  if (res.status === 401) throw new UnauthorizedError(data.error || 'Authentication required.');
   if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
   return data;
 }

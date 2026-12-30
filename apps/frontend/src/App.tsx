@@ -4,6 +4,7 @@ import { ApprovalInboxDrawer } from './components/ApprovalInboxDrawer';
 import { BotDetailsPanel } from './components/BotDetailsPanel';
 import { BotModal, type BotModalMode } from './components/BotModal';
 import { BotWorkspace } from './components/BotWorkspace';
+import { CloudLoginScreen } from './components/CloudLoginScreen';
 import { CommandPalette } from './components/CommandPalette';
 import { ComputerUseBanner } from './components/computer-use/ComputerUseBanner';
 import { ComputerUsePanel } from './components/computer-use/ComputerUsePanel';
@@ -66,7 +67,7 @@ export default function App() {
     toastTimerRef.current = window.setTimeout(() => setToast(null), 2800);
   }, []);
 
-  const { bots, setBots, selectedBotId, setSelectedBotId } = useAgentsBootstrap(showToast);
+  const { bots, setBots, selectedBotId, setSelectedBotId, authRequired } = useAgentsBootstrap(showToast);
   const { workspaces, setWorkspaces, activeWorkspace, selectWorkspace, pendingApprovals, setPendingApprovals, isApprovalsOpen, setIsApprovalsOpen } = useWorkspaceAndApprovals();
   const { learningTarget, mediaTarget } = useCrossViewNavigation(setSelectedBotId, setActiveView, setFocusedTaskId);
 
@@ -195,6 +196,10 @@ export default function App() {
 
   const showComputerBanner = Boolean(computerStatus && (computerStatus.settings.mode === 'full_autonomous' || computerStatus.controllingAgentName || computerStatus.paused || computerStatus.emergencyStopped));
   const toggleTheme = useCallback(() => setTheme((t) => (t === 'dark' ? 'light' : 'dark')), []);
+
+  if (authRequired) {
+    return <CloudLoginScreen onSuccess={() => window.location.reload()} />;
+  }
 
   return (
     <div className="flex h-screen w-full flex-col overflow-hidden bg-[var(--nx-bg)] text-[var(--nx-text)]">

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Bot } from '../types/bot';
 import { fetchAgentsApi, importLocalStorageApi } from '../utils/agentsApi';
+import { setUnauthorizedHandler, UnauthorizedError } from '../utils/apiClient';
 import { reconcileRemoteAndLocalBots } from '../utils/botMigration';
 import {
   hasStoredLocalBots,
@@ -13,6 +14,7 @@ import {
 } from '../utils/storage';
 
 export function useAgentsBootstrap(showToast: (msg: string) => void) {
+  const [authRequired, setAuthRequired] = useState(false);
   const [bots, setBots] = useState<Bot[]>(() => loadBots());
   const [selectedBotId, setSelectedBotId] = useState<string | null>(() => {
     const saved = loadSelectedBotId();
@@ -20,6 +22,11 @@ export function useAgentsBootstrap(showToast: (msg: string) => void) {
     return saved && initial.some((b) => b.id === saved) ? saved : (initial[0]?.id ?? null);
   });
   const hydratedRef = useRef(false);
+
+  useEffect(() => {
+    setUnauthorizedHandler(() => setAuthRequired(true));
+    return () => setUnauthorizedHandler(null);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -35,6 +42,7 @@ export function useAgentsBootstrap(showToast: (msg: string) => void) {
         });
         if (!active) return;
         hydratedRef.current = true;
+        setAuthRequired(false);
         const deepAgent = new URLSearchParams(window.location.search).get('agent');
         setBots(remote);
         setSelectedBotId((prev) =>
@@ -42,8 +50,13 @@ export function useAgentsBootstrap(showToast: (msg: string) => void) {
             : prev && remote.some((b) => b.id === prev) ? prev
               : (remote.find((b) => b.id === 'nexus-orchestrator')?.id ?? remote[0]?.id ?? null),
         );
-      } catch {
-        if (active) showToast('Backend unavailable — showing cached local bots.');
+      } catch (err) {
+        if (!active) return;
+        if (err instanceof UnauthorizedError) {
+          setAuthRequired(true);
+          return;
+        }
+        showToast('Backend unavailable — showing cached local bots.');
       }
     })();
     return () => { active = false; };
@@ -58,5 +71,5 @@ export function useAgentsBootstrap(showToast: (msg: string) => void) {
     saveSelectedBotId(selectedBotId);
   }, [selectedBotId]);
 
-  return { bots, setBots, selectedBotId, setSelectedBotId };
+  return { bots, setBots, selectedBotId, setSelectedBotId, authRequired };
 }

@@ -129,4 +129,30 @@ describe('cloudAuth & CORS protection in cloud mode', () => {
     expect(allowed.status).toBe(200);
     expect(allowed.headers.get('access-control-allow-origin')).toBe('https://allowed.onrender.com');
   });
+
+  it('allows same-origin requests matching x-forwarded-host and marks session cookie Secure on HTTPS', async () => {
+    snapshotEnv();
+    process.env.NEXUS_RUNTIME_MODE = 'cloud';
+    process.env.NEXUS_ADMIN_PASSWORD = 'render-password';
+    delete process.env.NEXUS_ALLOWED_ORIGINS;
+    delete process.env.DATABASE_URL;
+    const base = await startCloudServer();
+
+    const loginRes = await fetch(`${base}/api/auth/login`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: 'https://nexos-app.onrender.com',
+        'X-Forwarded-Host': 'nexos-app.onrender.com',
+        'X-Forwarded-Proto': 'https',
+      },
+      body: JSON.stringify({ password: 'render-password' }),
+    });
+    expect(loginRes.status).toBe(200);
+    expect(loginRes.headers.get('access-control-allow-origin')).toBe('https://nexos-app.onrender.com');
+    const setCookie = loginRes.headers.get('set-cookie') ?? '';
+    expect(setCookie).toContain('HttpOnly');
+    expect(setCookie).toContain('SameSite=Lax');
+    expect(setCookie).toContain('Secure');
+  });
 });

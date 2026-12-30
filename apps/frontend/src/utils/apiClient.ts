@@ -2,17 +2,56 @@ const STATE_CHANGING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 let cachedCsrfToken: string | null = null;
 let inflightSessionPromise: Promise<string> | null = null;
+let cloudModeDetected = false;
+let unauthorizedHandler: (() => void) | null = null;
+
+export class UnauthorizedError extends Error {
+  constructor(message = 'Wymagane logowanie.') {
+    super(message);
+    this.name = 'UnauthorizedError';
+  }
+}
+
+export function setUnauthorizedHandler(fn: (() => void) | null): void {
+  unauthorizedHandler = fn;
+}
 
 export function clearCsrfToken(): void {
   cachedCsrfToken = null;
 }
 
+export async function loginCloud(password: string): Promise<{ ok: true; csrfToken: string }> {
+  let res: Response;
+  try {
+    res = await fetch('/api/auth/login', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ password }),
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (/failed to fetch|networkerror|load failed/i.test(msg)) {
+      throw new Error('Brak połączenia z serwerem NEXUS. Spróbuj ponownie za chwilę.');
+    }
+    throw err;
+  }
+  const data = (await res.json().catch(() => ({}))) as { ok?: boolean; csrfToken?: string; error?: string };
+  if (!res.ok) {
+    throw new Error(data.error || `Nieprawidłowe hasło (HTTP ${res.status}).`);
+  }
+  cloudModeDetected = true;
+  if (data.csrfToken) cachedCsrfToken = data.csrfToken;
+  return { ok: true, csrfToken: data.csrfToken ?? '' };
+}
+
 export async function ensureCsrfToken(): Promise<string> {
   if (cachedCsrfToken) return cachedCsrfToken;
+  if (cloudModeDetected) return '';
   if (inflightSessionPromise) return inflightSessionPromise;
   inflightSessionPromise = fetch('/api/auth/session', {
     method: 'POST',
-    credentials: 'same-origin',
+    credentials: 'include',
     headers: { Accept: 'application/json' },
   })
     .catch((err) => {
@@ -23,6 +62,10 @@ export async function ensureCsrfToken(): Promise<string> {
       throw err;
     })
     .then(async (res) => {
+      if (res.status === 403) {
+        cloudModeDetected = true;
+        return '';
+      }
       if (!res.ok) {
         throw new Error(`Failed to initialize local session (HTTP ${res.status})`);
       }
@@ -46,7 +89,7 @@ export async function apiFetch(input: RequestInfo | URL, init?: RequestInit): Pr
   const buildHeaders = async (): Promise<Headers> => {
     const headers = new Headers(init?.headers ?? undefined);
     const token = await ensureCsrfToken();
-    if (isMutating) {
+    if (isMutating && token) {
       headers.set('X-Nexus-Csrf', token);
     }
     return headers;
@@ -56,7 +99,7 @@ export async function apiFetch(input: RequestInfo | URL, init?: RequestInit): Pr
   try {
     res = await fetch(input, {
       ...init,
-      credentials: 'same-origin',
+      credentials: 'include',
       headers: await buildHeaders(),
     });
   } catch (err) {
@@ -70,10 +113,18 @@ export async function apiFetch(input: RequestInfo | URL, init?: RequestInit): Pr
 
   if (res.status === 401) {
     clearCsrfToken();
-    await ensureCsrfToken();
+    if (cloudModeDetected) {
+      unauthorizedHandler?.();
+      return res;
+    }
+    const nextToken = await ensureCsrfToken();
+    if (cloudModeDetected || !nextToken) {
+      unauthorizedHandler?.();
+      return res;
+    }
     res = await fetch(input, {
       ...init,
-      credentials: 'same-origin',
+      credentials: 'include',
       headers: await buildHeaders(),
     });
   }

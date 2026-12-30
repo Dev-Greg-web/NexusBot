@@ -6,11 +6,12 @@ COPY package.json package-lock.json ./
 RUN npm ci
 
 COPY tsconfig.json tsconfig.app.json tsconfig.node.json tsconfig.server.json vite.config.ts index.html ./
+COPY apps/backend ./apps/backend
 COPY apps/frontend ./apps/frontend
 COPY shared ./shared
 COPY modules ./modules
 
-RUN npm run build
+RUN npm run build && npm run build:server
 
 # ---- Stage 2: Production Cloud Runtime ----
 FROM node:24-slim AS runtime
@@ -40,14 +41,11 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 
 COPY --from=builder /app/dist ./dist
-COPY tsconfig.server.json ./
-COPY apps/backend ./apps/backend
+COPY --from=builder /app/dist-server ./dist-server
 COPY modules ./modules
 COPY shared ./shared
 COPY scripts ./scripts
 
-RUN npm install --no-save tsx
-
 EXPOSE 8787
 
-CMD ["npx", "tsx", "apps/backend/index.ts"]
+CMD ["node", "dist-server/index.mjs"]

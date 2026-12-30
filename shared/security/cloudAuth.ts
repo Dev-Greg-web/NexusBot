@@ -175,7 +175,7 @@ export function authorizeCloudRequest(
 }
 
 function isOriginMatchingHost(origin: string, req: IncomingMessage): boolean {
-  const host = getHeader(req, 'host').toLowerCase();
+  const host = (getHeader(req, 'x-forwarded-host') || getHeader(req, 'host')).split(',')[0]?.trim().toLowerCase();
   if (!host) return false;
   try {
     const parsed = new URL(origin);
