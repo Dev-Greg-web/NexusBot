@@ -59,6 +59,7 @@ type TabId = 'desktop' | 'specializations' | 'permissions' | 'logs';
 export function ComputerUsePanel({ isOpen, embedded = false, bots, onClose, onRefreshAgents }: ComputerUsePanelProps) {
   const [tab, setTab] = useState<TabId>('desktop');
   const [status, setStatus] = useState<ComputerUseStatus | null>(null);
+  const [cloudUnavailable, setCloudUnavailable] = useState(false);
   const [approvals, setApprovals] = useState<PendingApproval[]>([]);
   const [logs, setLogs] = useState<ComputerUseLog[]>([]);
   const [busy, setBusy] = useState(false);
@@ -75,8 +76,17 @@ export function ComputerUsePanel({ isOpen, embedded = false, bots, onClose, onRe
         fetchComputerUseLogs(100),
         apiFetch('/api/computer-use/settings').then((r) => (r.ok ? r.json() : null)).catch(() => null),
       ]);
+      if (!st?.status || typeof st.status !== 'object' || !('settings' in st.status)) {
+        setCloudUnavailable(true);
+        setStatus(null);
+        setApprovals([]);
+        setLogs([]);
+        setError(null);
+        return;
+      }
+      setCloudUnavailable(false);
       setStatus(st.status);
-      setIdleThresholdDraft(st.status.settings.desktopIdleThresholdMs);
+      setIdleThresholdDraft(st.status.settings?.desktopIdleThresholdMs ?? 2000);
       setApprovals(st.approvals);
       setLogs(lg);
       if (cfg && typeof cfg.profileDir === 'string') setProfileDir(cfg.profileDir);
@@ -184,7 +194,7 @@ export function ComputerUsePanel({ isOpen, embedded = false, bots, onClose, onRe
             <div>
               <h2 className="text-[15px] font-semibold text-[var(--nx-text)]">Computer Use (desk-mcp)</h2>
               <p className="text-[12px] text-[var(--nx-text-muted)]">
-                Local Windows 11 desktop automation · Hotkey: {status?.settings.emergencyHotkey ?? 'Ctrl+Shift+F12'}
+                Local Windows 11 desktop automation · Hotkey: {status?.settings?.emergencyHotkey ?? 'Ctrl+Shift+F12'}
               </p>
             </div>
           </div>
@@ -315,6 +325,18 @@ export function ComputerUsePanel({ isOpen, embedded = false, bots, onClose, onRe
         </div>
 
         {/* Tabs */}
+        {cloudUnavailable ? (
+          <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
+            <Monitor className="h-10 w-10 text-zinc-500" />
+            <p className="text-[14px] font-semibold text-[var(--nx-text)]">
+              Sterowanie pulpitem jest dostępne tylko w aplikacji lokalnej Windows
+            </p>
+            <p className="max-w-md text-[12.5px] text-[var(--nx-text-muted)]">
+              W trybie chmurowym (`Render`) narzędzia desktopowe `desk-mcp` są bezpiecznie wyłączone. Czat, agenci, Workflows, generowanie artefaktów i Media Vault działają normalnie.
+            </p>
+          </div>
+        ) : (
+        <>
         <div className="flex shrink-0 gap-1 border-b border-[var(--nx-border)] px-5 py-2">
           {([
             ['desktop', 'Desktop View', Monitor],
@@ -757,6 +779,8 @@ export function ComputerUsePanel({ isOpen, embedded = false, bots, onClose, onRe
             </div>
           )}
         </div>
+        </>
+        )}
       </div>
     </div>
   );

@@ -158,11 +158,14 @@ export class CloudflareR2Storage implements ObjectStorage {
 
   constructor(config: R2Config, injectedClient?: S3ClientLike) {
     this.bucketName = config.bucketName;
+    const customEndpoint = config.endpoint?.trim() || '';
+    const isCustomS3 = Boolean(customEndpoint && !customEndpoint.includes('r2.cloudflarestorage.com'));
     this.client =
       injectedClient ??
       new S3Client({
         region: config.region?.trim() || 'auto',
-        endpoint: config.endpoint?.trim() || `https://${config.accountId}.r2.cloudflarestorage.com`,
+        endpoint: customEndpoint || `https://${config.accountId}.r2.cloudflarestorage.com`,
+        ...(isCustomS3 ? { forcePathStyle: true } : {}),
         credentials: {
           accessKeyId: config.accessKeyId,
           secretAccessKey: config.secretAccessKey,
@@ -238,7 +241,12 @@ export class CloudflareR2Storage implements ObjectStorage {
       await this.client.send(new HeadBucketCommand({ Bucket: this.bucketName }));
       return { ok: true };
     } catch (err) {
-      return { ok: false, error: err instanceof Error ? err.message : String(err) };
+      const e = err as { name?: string; message?: string; Code?: string; $metadata?: { httpStatusCode?: number } };
+      const code = e?.Code || e?.name || 'Error';
+      const status = e?.$metadata?.httpStatusCode;
+      const msg = e?.message && e.message !== 'UnknownError' ? e.message : '';
+      const parts = [code, status ? `HTTP ${status}` : '', msg].filter(Boolean);
+      return { ok: false, error: parts.join(' | ') || 'Unknown S3 error' };
     }
   }
 }

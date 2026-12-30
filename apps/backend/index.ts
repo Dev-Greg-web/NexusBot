@@ -83,7 +83,7 @@ function isAllowedLocalRequest(req: IncomingMessage): { ok: true } | { ok: false
 }
 
 function sendJson(res: ServerResponse, status: number, payload: unknown): void {
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
   res.end(JSON.stringify(payload));
 }
 
@@ -115,6 +115,13 @@ async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknow
 
 async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise<void> {
   const cfg = getRuntimeConfig();
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  if (cfg.isCloud) {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    res.setHeader('Content-Security-Policy', "default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: blob: https:; connect-src 'self' https: wss:; frame-ancestors 'self';");
+  }
   if (cfg.isCloud) {
     const cors = applyCloudCors(req, res, cfg);
     if (!cors.ok) { sendJson(res, cors.status, { error: cors.error }); return; }
@@ -128,7 +135,7 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise
   const method = req.method ?? 'GET';
   const path = url.pathname;
 
-  if (method === 'GET' && !path.startsWith('/api/') && (cfg.isCloud || process.env.NEXUS_SERVE_STATIC === '1') && tryServeStaticFrontend(path, res)) return;
+  if ((method === 'GET' || method === 'HEAD') && !path.startsWith('/api/') && (cfg.isCloud || process.env.NEXUS_SERVE_STATIC === '1') && tryServeStaticFrontend(path, res, method)) return;
 
   if (method === 'GET' && path === '/api/health') {
     if (cfg.isCloud) {

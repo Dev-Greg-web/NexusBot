@@ -1,3 +1,4 @@
+import { resolvePythonBin } from '../../shared/utils/pythonBin.ts';
 import { execFileSync } from 'node:child_process';
 import { runProcessAsync } from '../../shared/runtime/asyncExec.ts';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -42,7 +43,7 @@ export function getDocumentFormatsCapabilitySnapshot(): DocumentFormatsCapabilit
   if (existsSync(scriptPath)) {
     try {
       const out = execFileSync(
-        'python',
+        resolvePythonBin(),
         ['-c', 'import json, importlib.util as u; print(json.dumps({"pdf": bool(u.find_spec("reportlab") and u.find_spec("pypdf")), "xlsx": bool(u.find_spec("openpyxl"))}))'],
         { encoding: 'utf8', timeout: 5000, windowsHide: true },
       ).trim();
@@ -141,7 +142,7 @@ export async function executeDocumentTool(
         pySpec.cardsVariant = resolvedThemeMeta.cardsVariant;
       }
       writeFileSync(tmpSpec, JSON.stringify(pySpec), 'utf8');
-      const proc = await runProcessAsync('python', [scriptPath, action, '--spec', tmpSpec], {
+      const proc = await runProcessAsync(resolvePythonBin(), [scriptPath, action, '--spec', tmpSpec], {
         timeoutMs: action === 'create' && ext === '.pdf' ? 60_000 : 30_000,
         maxOutputBytes: 12 * 1024 * 1024,
         signal: opts.signal,

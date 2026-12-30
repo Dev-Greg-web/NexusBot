@@ -148,6 +148,9 @@ export const DOCUMENT_TOOLS: NormalizedComputerTool[] = [
         headings: strList,
         paragraphs: strList,
         bullets: strList,
+        includeFooter: { type: 'boolean', description: 'Optional: include footer line (default true).' },
+        includeSources: { type: 'boolean', description: 'Optional: include sources section (default true).' },
+        watermark: { type: 'object', description: 'Optional watermark configuration.' },
         tables: { type: 'array', items: matrixSchema },
         sheets: {
           type: 'array',
@@ -232,6 +235,9 @@ export const DOCUMENT_TOOLS: NormalizedComputerTool[] = [
         headings: strList,
         paragraphs: strList,
         bullets: strList,
+        includeFooter: { type: 'boolean', description: 'Optional: include footer line (default true).' },
+        includeSources: { type: 'boolean', description: 'Optional: include sources section (default true).' },
+        watermark: { type: 'object', description: 'Optional watermark configuration.' },
         tables: { type: 'array', items: matrixSchema },
         sheet: { type: 'string' },
         updates: {

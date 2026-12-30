@@ -12,7 +12,7 @@ import { rankCandidates } from './providerHealthRanker.ts';
 
 export const DEFAULT_FAST_OPENROUTER_FREE_MODELS: readonly string[] = [
   'google/gemma-4-31b-it:free',
-  'meta-llama/llama-3.3-70b-instruct:free',
+  'openrouter/free',
 ];
 
 export function buildFastDefaultCandidates(opts?: {

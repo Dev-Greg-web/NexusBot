@@ -1,3 +1,4 @@
+import { getRuntimeConfig } from '../../shared/config/runtimeMode.ts';
 import type { AgentRecord } from '../../shared/database/repositories/interfaces.ts';
 import { parseComputerUseCommand } from '../computer-use/computerUseCommand.ts';
 import { addSpecializationSteps, detectComputeriusSpecializations } from './computeriusRoutingRules.ts';
@@ -285,7 +286,7 @@ export function planToolRouting(input: ToolRoutingInput): ToolRoutingPlan {
 
   const selectedToolIds = steps.map((s) => s.toolId);
   const multiTool = steps.length > 1;
-  const requiresComputerUse = guiOnly || selectedToolIds.includes('computer_use');
+  const requiresComputerUse = !getRuntimeConfig().isCloud && (guiOnly || selectedToolIds.includes('computer_use'));
   const requiresPresentation = !guiOnly && selectedToolIds.includes('presentation');
 
   let intentSummary = 'Direct conversational response (no specialized tool required).';

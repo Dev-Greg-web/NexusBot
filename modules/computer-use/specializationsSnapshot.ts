@@ -1,3 +1,4 @@
+import { resolvePythonBin } from '../../shared/utils/pythonBin.ts';
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
@@ -26,7 +27,7 @@ function presentationEngineReady(): boolean {
   try {
     const script = path.resolve(process.cwd(), 'scripts', 'presentation_engine.py');
     if (!existsSync(script)) return false;
-    execFileSync('python', ['-c', 'import pptx, matplotlib, PIL'], { stdio: 'ignore', timeout: 5000, windowsHide: true });
+    execFileSync(resolvePythonBin(), ['-c', 'import pptx, matplotlib, PIL'], { stdio: 'ignore', timeout: 5000, windowsHide: true });
     return true;
   } catch {
     return false;

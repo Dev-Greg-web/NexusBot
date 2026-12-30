@@ -27,6 +27,7 @@ ENV NODE_ENV=production \
 RUN apt-get update && apt-get install -y --no-install-recommends \
       python3 \
       python3-pip \
+      python-is-python3 \
       fonts-dejavu-core \
       ca-certificates \
     && rm -rf /var/lib/apt/lists/* \
@@ -35,6 +36,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       pypdf \
       openpyxl \
       python-pptx \
+      python-docx \
+      pillow \
       matplotlib
 
 COPY package.json package-lock.json ./

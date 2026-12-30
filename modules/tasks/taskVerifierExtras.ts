@@ -1,3 +1,4 @@
+import { resolvePythonBin } from '../../shared/utils/pythonBin.ts';
 import { execFileSync } from 'node:child_process';
 import { closeSync, existsSync, openSync, readSync, statSync } from 'node:fs';
 import type { DatabaseSync } from 'node:sqlite';
@@ -50,7 +51,7 @@ export function verifyPdfFile(
   }
   try {
     const raw = execFileSync(
-      'python',
+      resolvePythonBin(),
       [
         '-c',
         "import json, sys; from pypdf import PdfReader; r=PdfReader(sys.argv[1]); pages=[(p.extract_text() or '').strip() for p in r.pages]; print(json.dumps({'pageCount': len(pages), 'textLength': sum(len(p) for p in pages)}))",

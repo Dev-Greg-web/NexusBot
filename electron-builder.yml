@@ -50,3 +50,9 @@ nsis:
   createStartMenuShortcut: true
   shortcutName: NEXUS
   deleteAppDataOnUninstall: false
+
+publish:
+  - provider: github
+    owner: Dev-Greg-web
+    repo: NexusBot
+    releaseType: release

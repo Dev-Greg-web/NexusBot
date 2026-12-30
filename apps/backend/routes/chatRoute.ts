@@ -20,6 +20,8 @@ import { formatVisualQaStatusNote } from '../../../modules/presentations/present
 import { continueProseOnlyWorkflow, taskRequiresToolExecution, withActiveModel } from '../../../modules/computer-use/workflowContinuation.ts';
 import { parseAttachmentsPayload, toAttachmentMetaList, type ToolStepPayload } from '../../../modules/tools/toolRunner.ts';
 import type { ProviderId } from '../../../shared/contracts/types.ts';
+import { isCloudPostgresActive } from '../../../shared/database/cloud/cloudDatabase.ts';
+import { appendChatMessageCloudSafe, isAgentPersistedInCloud } from '../../../shared/database/cloud/pgChatPersist.ts';
 import { loadChatContext } from './chatRouteContext.ts';
 import { canPersistAssistantMessage } from './chatRouteHelpers.ts';
 import { createRouteConfig, prepareChatMessages } from './chatRoutePrompt.ts';
@@ -44,15 +46,18 @@ export async function handleChat(_req: IncomingMessage, res: ServerResponse, bod
   const attachmentMeta = toAttachmentMetaList(attachments);
 
   const db = getDatabase();
+  const usePg = isCloudPostgresActive();
   const isTemporary = body.temporary === true;
   const context = loadChatContext(db, botId, rawMessages);
   const { agent, persistAgent: rawPersistAgent, msgRepo, lastUser, lastUserText, memoryBlock, privateMemBlock, peerInboxBlock, registryBlock, orchBlock } = context;
-  const persistAgent = rawPersistAgent && !isTemporary;
+  const persistAgent = !isTemporary && (usePg ? await isAgentPersistedInCloud(botId) : rawPersistAgent);
   const userMessageId = typeof body.userMessageId === 'string' && body.userMessageId.trim() ? body.userMessageId.trim() : `u-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
   const assistantMessageId = typeof body.assistantMessageId === 'string' && body.assistantMessageId.trim() ? body.assistantMessageId.trim() : `a-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
   if (persistAgent && lastUser) {
-    msgRepo.append({ id: userMessageId, agentId: botId, chatKey, role: 'user', content: lastUser.content, attachments: attachmentMeta.length ? attachmentMeta : undefined, status: 'completed', createdAt: new Date().toISOString() });
+    const userPayload = { id: userMessageId, agentId: botId, chatKey, role: 'user' as const, content: lastUser.content, attachments: attachmentMeta.length ? attachmentMeta : undefined, status: 'completed' as const };
+    if (usePg) await appendChatMessageCloudSafe(userPayload);
+    else msgRepo.append({ ...userPayload, createdAt: new Date().toISOString() });
   }
 
   let accText = '';
@@ -100,6 +105,10 @@ export async function handleChat(_req: IncomingMessage, res: ServerResponse, bod
   const finalizeAssistant = (status: 'completed' | 'aborted' | 'error' | 'awaiting_user') => {
     if (!persistAgent || finalized) return;
     finalized = true;
+    if (usePg) {
+      void appendChatMessageCloudSafe({ id: assistantMessageId, agentId: botId, chatKey, role: 'assistant', content: accText, provider: accProvider, modelId: accModelId, fallbackNotice: accFallback, error: accError || status === 'error', status });
+      return;
+    }
     if (!canPersistAssistantMessage({ db, agentId: botId, chatKey, userMessageId, assistantMessageId, startedAtMs })) {
       return;
     }

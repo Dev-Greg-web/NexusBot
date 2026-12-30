@@ -1,3 +1,4 @@
+import { resolvePythonBin } from '../../../shared/utils/pythonBin.ts';
 import { execFile, execFileSync } from 'node:child_process';
 import { buildSanitizedProcessEnv } from '../../../shared/security/processEnv.ts';
 import { existsSync, mkdirSync, renameSync, rmSync, statSync } from 'node:fs';
@@ -28,7 +29,7 @@ export function getAudioCapabilitySnapshot(): AudioCapabilitySnapshot {
 
   let ttsAvailable = false;
   try {
-    execFileSync('python', ['-c', 'import edge_tts'], { stdio: 'ignore', timeout: 5000, windowsHide: true });
+    execFileSync(resolvePythonBin(), ['-c', 'import edge_tts'], { stdio: 'ignore', timeout: 5000, windowsHide: true });
     ttsAvailable = true;
   } catch {
     ttsAvailable = false;
@@ -88,7 +89,7 @@ export async function executeAudioTool(
     if (rate) cliArgs.push('--rate', rate);
 
     try {
-      await execFileAsync('python', cliArgs, {
+      await execFileAsync(resolvePythonBin(), cliArgs, {
         timeout: 30_000,
         windowsHide: true,
         signal: opts.signal,

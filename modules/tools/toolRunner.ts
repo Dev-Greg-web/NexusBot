@@ -227,7 +227,7 @@ export async function runMentionedTools(ctx: {
       const codeMatch = ctx.text.match(/```(python|py|javascript|js|node|mjs)\r?\n([\s\S]*?)```/i);
       if (!codeMatch) {
         const interp = detectInterpreters();
-        const statusText = `Python: ${interp.python.available ? interp.python.version : 'niedostępny'} | Node.js: ${interp.javascript.available ? interp.javascript.version : 'niedostępny'}. Dołącz blok \`\`\`python ... \`\`\` lub \`\`\`js ... \`\`\`, aby wykonać kod.`;
+        const statusText = `Python: ${interp.python.available ? interp.python.version : 'niedostępny'} | Node.js: ${interp.javascript.available ? interp.javascript.version : 'niedostępny'}. Dołącz blok kodu python lub js w potrójnych apostrofach (\`\`\`), aby wykonać kod.`;
         ctx.emitStep({ id: stepId, kind: 'tool_call', title: '@code_runner', text: statusText, status: 'done', timestamp: now, toolId: 'code_runner', verified: true });
         sections.push(`[Tool @code_runner] No fenced code block provided — no code was executed.\nAvailable interpreters: ${statusText}`);
       } else {

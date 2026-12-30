@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { resolvePythonBin } from '../../shared/utils/pythonBin.ts';
 import { getRuntimeConfig } from '../../shared/config/runtimeMode.ts';
 import { isCloudPostgresActive } from '../../shared/database/cloud/cloudDatabase.ts';
 import { PgMediaVaultRepository } from '../../shared/database/cloud/pgMediaUsageRepos.ts';
@@ -84,7 +85,7 @@ async function registerInVault(filePath: string, format: ArtifactFormat, title: 
 
 async function verifyGeneratedPdf(filePath: string, scriptPath: string): Promise<{ ok: boolean; pageCount: number; textLen: number; error?: string }> {
   const proc = await runProcessAsync(
-    'python',
+    resolvePythonBin(),
     [
       '-c',
       `import json, sys; from pypdf import PdfReader; r=PdfReader(sys.argv[1]); pages=[(p.extract_text() or '').strip() for p in r.pages]; print(json.dumps({'pageCount':len(pages),'textLen':sum(len(p) for p in pages)}))`,
@@ -228,7 +229,7 @@ export async function generateArtifact(
         allow_formulas: format === 'xlsx',
       };
       writeFileSync(tmpSpec, JSON.stringify(pySpec), 'utf8');
-      const proc = await runProcessAsync('python', [scriptPath, 'create', '--spec', tmpSpec], {
+      const proc = await runProcessAsync(resolvePythonBin(), [scriptPath, 'create', '--spec', tmpSpec], {
         timeoutMs: 60_000,
         maxOutputBytes: 8 * 1024 * 1024,
         signal: opts.signal,

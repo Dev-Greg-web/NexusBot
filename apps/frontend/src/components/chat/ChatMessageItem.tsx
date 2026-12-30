@@ -43,14 +43,14 @@ function formatErrorText(content: string, modelId?: string): string {
 }
 
 const GEMINI_FLASH_FALLBACK: GroupedModel = {
-  baseModelId: 'gemini-2.5-flash',
-  displayName: 'Gemini 2.5 Flash',
+  baseModelId: 'gemini-4-hydrogen',
+  displayName: 'Gemini 4 Hydrogen',
   provider: 'google-gemini',
   providerId: 'gemini',
   badge: 'Fast',
   availableEfforts: [],
   variants: {},
-  defaultModelId: 'gemini-2.5-flash',
+  defaultModelId: 'gemini-4-hydrogen',
 };
 
 export const ChatMessageItem = memo(function ChatMessageItem({
@@ -106,7 +106,7 @@ export const ChatMessageItem = memo(function ChatMessageItem({
     msg.error && (/openrouter/i.test(msg.content) || msg.provider === 'openrouter' || msg.modelId?.includes('/')),
   );
   const switchTarget = preferGeminiSwitch ? GEMINI_FLASH_FALLBACK : openRouterFreeModel;
-  const switchLabel = preferGeminiSwitch ? 'Switch to Gemini 2.5 Flash' : 'Switch to openrouter/free';
+  const switchLabel = preferGeminiSwitch ? 'Switch to Gemini 4 Hydrogen' : 'Switch to openrouter/free';
   const msgSteps = msg.role === 'assistant' ? resolveMessageThinkingSteps(msg) : [];
   const showThinkingPlaceholder =
     msg.role === 'assistant' && !msg.content && !msg.error && isStreaming && isLast && msgSteps.length === 0;

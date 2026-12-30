@@ -28,6 +28,7 @@
     "@aws-sdk/s3-request-presigner": "^3.1198.0",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "desk-mcp": "github:DigitalDog1/desk-mcp#745afae3abab5a0ae7a2e6ca6eccf5b852d08ad3",
+    "electron-updater": "^6.8.11",
     "lucide-react": "^0.546.0",
     "msedge-tts": "^2.1.1",
     "pg": "^8.23.1",

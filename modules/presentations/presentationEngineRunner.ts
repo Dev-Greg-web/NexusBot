@@ -1,3 +1,4 @@
+import { resolvePythonBin } from '../../shared/utils/pythonBin.ts';
 import { createHash } from 'node:crypto';
 import { runProcessAsync } from '../../shared/runtime/asyncExec.ts';
 import { existsSync, readFileSync } from 'node:fs';
@@ -132,7 +133,7 @@ export async function runPythonEngine(
   if (!existsSync(scriptPath)) {
     return { ok: false, stdout: '', stderr: `Presentation engine script not found: ${scriptPath}` };
   }
-  const result = await runProcessAsync('python', [scriptPath, subcommand, ...args], {
+  const result = await runProcessAsync(resolvePythonBin(), [scriptPath, subcommand, ...args], {
     timeoutMs,
     maxOutputBytes: 16 * 1024 * 1024,
     extraEnv: { ...(extraEnv ?? {}), PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' },

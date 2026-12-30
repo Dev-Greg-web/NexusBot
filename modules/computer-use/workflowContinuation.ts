@@ -40,7 +40,7 @@ export function taskRequiresToolExecution(input: {
     return { required: false, requiredTools: [], reason: 'no_computer_permission' };
   }
   const executableSteps = (input.routingPlan?.steps ?? [])
-    .filter((step) => step.available && step.permitted && EXECUTABLE_TOOL_IDS.has(step.toolId))
+    .filter((step) => step.available && step.permitted && EXECUTABLE_TOOL_IDS.has(step.toolId) && step.toolId !== 'code_runner')
     .map((step) => step.toolId);
 
   if (input.explicitComputerUse) {

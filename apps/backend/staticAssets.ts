@@ -21,7 +21,7 @@ const MIME_BY_EXT: Record<string, string> = {
 
 const DIST_ROOT = path.resolve(process.cwd(), 'dist');
 
-export function tryServeStaticFrontend(pathname: string, res: ServerResponse): boolean {
+export function tryServeStaticFrontend(pathname: string, res: ServerResponse, method = 'GET'): boolean {
   if (pathname.startsWith('/api/') || pathname === '/api' || pathname.startsWith('/ws')) {
     return false;
   }
@@ -54,7 +54,13 @@ export function tryServeStaticFrontend(pathname: string, res: ServerResponse): b
     'Content-Type': contentType,
     'Cache-Control': cacheControl,
     'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'SAMEORIGIN',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
   });
+  if (method.toUpperCase() === 'HEAD') {
+    res.end();
+    return true;
+  }
   fs.createReadStream(filePath).pipe(res);
   return true;
 }

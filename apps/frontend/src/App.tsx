@@ -21,6 +21,7 @@ import { PulsePanel } from './components/proactive/PulsePanel';
 import { ScheduledTasksPanel } from './components/schedules/ScheduledTasksPanel';
 import { SettingsModal } from './components/settings/SettingsModal';
 import { Sidebar } from './components/Sidebar';
+import { UpdateBanner } from './components/UpdateBanner';
 import { WorkflowsPanel } from './components/workflows/WorkflowsPanel';
 import { useActivitySync } from './hooks/useActivitySync';
 import { useAgentsBootstrap } from './hooks/useAgentsBootstrap';
@@ -290,6 +291,7 @@ export default function App() {
       <ApprovalInboxDrawer isOpen={isApprovalsOpen} onClose={() => setIsApprovalsOpen(false)} onPendingCountChange={setPendingApprovals} />
       {toast && <div role="status" aria-live="polite" className="pointer-events-none fixed bottom-10 left-1/2 z-[60] -translate-x-1/2 rounded-full border border-[var(--nx-border-strong)] bg-[var(--nx-surface)] px-4 py-2 text-[12.5px] font-medium text-[var(--nx-text)] shadow-lg shadow-black/25">{toast}</div>}
       <DesktopControlHandoff />
+      <UpdateBanner />
     </div>
   );
 }
