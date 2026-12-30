@@ -69,7 +69,11 @@ export async function ensureCsrfToken(): Promise<string> {
       if (!res.ok) {
         throw new Error(`Failed to initialize local session (HTTP ${res.status})`);
       }
-      const data = (await res.json()) as { csrfToken?: string };
+      const data = (await res.json()) as { csrfToken?: string; mode?: string; authenticated?: boolean };
+      if (data.mode === 'cloud' && !data.csrfToken) {
+        cloudModeDetected = true;
+        return '';
+      }
       if (!data.csrfToken) {
         throw new Error('Session endpoint did not return a CSRF token.');
       }

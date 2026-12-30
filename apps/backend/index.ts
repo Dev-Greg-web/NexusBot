@@ -157,7 +157,11 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise
     return;
   }
   if (path === '/api/auth/session') {
-    if (cfg.isCloud) { sendJson(res, 403, { error: 'Local session bootstrap is disabled in cloud mode. Use POST /api/auth/login.' }); return; }
+    if (cfg.isCloud) {
+      if (authorizeCloudRequest(req).ok) { sendJson(res, 200, { ok: true, mode: 'cloud', authenticated: true }); return; }
+      sendJson(res, 403, { error: 'Local session bootstrap is disabled in cloud mode. Use POST /api/auth/login.' });
+      return;
+    }
     if (method !== 'POST') { res.setHeader('Allow', 'POST'); sendJson(res, 405, { error: 'Method not allowed. Use POST /api/auth/session.' }); return; }
     sendJson(res, 200, issueLocalSession(res));
     return;

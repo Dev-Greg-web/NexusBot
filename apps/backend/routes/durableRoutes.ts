@@ -72,7 +72,13 @@ export async function handleDurableRoutes(
 
   if (method === 'POST' && path === '/api/agents/import-localstorage') {
     if (!agentRepo) {
-      sendJson(res, 501, { error: 'LocalStorage batch import is supported in local SQLite mode.' });
+      const agents = pgAgents ? await pgAgents.list() : [];
+      sendJson(res, 200, {
+        ok: true,
+        skipped: true,
+        report: { importedAgents: 0, skippedAgents: 0, importedMessages: 0, skippedMessages: 0, errors: [] },
+        agents,
+      });
       return true;
     }
     const body = await readJsonBody(req);
@@ -119,7 +125,11 @@ export async function handleDurableRoutes(
   const messagesMatch = path.match(/^\/api\/agents\/([^/]+)\/messages$/);
   if (messagesMatch) {
     const agentId = decodeURIComponent(messagesMatch[1]);
-    if (!(await getAgent(agentId))) { sendJson(res, 404, { error: 'Agent not found.' }); return true; }
+    if (!(await getAgent(agentId))) {
+      if (usePg && method === 'GET') { sendJson(res, 200, { messages: [] }); return true; }
+      sendJson(res, 404, { error: 'Agent not found.' });
+      return true;
+    }
     if (method === 'GET') {
       const rawLimit = searchParams?.get('limit');
       const limit = rawLimit ? Number(rawLimit) : undefined;
