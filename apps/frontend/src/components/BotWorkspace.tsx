@@ -17,8 +17,10 @@ import { EmptyBotHero } from './chat/EmptyBotHero';
 import { ChatComposer } from './composer/ChatComposer';
 import { OrchestrationPanel } from './orchestrator/OrchestrationPanel';
 import { PersistentButton } from './missions/PersistentButton';
+import { ModelSelector } from './ModelSelector';
 import { TaskContextBanner } from './TaskContextBanner';
 import { TaskObservabilityCenter } from './tasks/TaskObservabilityCenter';
+import { WorkspaceHeaderMenu } from './WorkspaceHeaderMenu';
 
 interface BotWorkspaceProps {
   bot: Bot | null;
@@ -152,22 +154,18 @@ export function BotWorkspace({
   return (
     <div className="flex min-w-0 flex-1 bg-[var(--nx-bg)]">
       <main className="@container flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 shrink-0 items-center justify-between gap-2 overflow-hidden border-b border-white/[0.07] bg-[#0D0D11]/90 px-3 backdrop-blur sm:px-5">
-          <div className="flex min-w-0 flex-1 items-center gap-2">
-            <button type="button" onClick={onOpenMobileSidebar} aria-label="Open sidebar" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-zinc-400 hover:bg-white/[0.06] lg:hidden cursor-pointer"><Menu className="h-4 w-4" /></button>
+        <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-white/[0.07] bg-[#0D0D11]/90 px-2.5 backdrop-blur sm:px-5">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
+            <button type="button" onClick={onOpenMobileSidebar} aria-label="Open sidebar" className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-xl text-zinc-400 hover:bg-white/[0.06] lg:hidden cursor-pointer"><Menu className="h-5 w-5" /></button>
             {bot ? (
               <>
-                <button type="button" onClick={onToggleDetails} title="Szczegóły bota" className="flex min-w-[110px] items-center gap-2 rounded-lg px-1.5 py-1 transition-colors hover:bg-white/[0.05] cursor-pointer">
+                <button type="button" onClick={onToggleDetails} title="Szczegóły bota" className="flex min-w-0 items-center gap-2 rounded-lg px-1 py-1 transition-colors hover:bg-white/[0.05] cursor-pointer">
                   <BotAvatar icon={bot.icon} color={bot.color} avatarColor={bot.avatarColor} customColor={bot.customColor} size="xs" />
                   <span className="truncate text-[14px] font-semibold tracking-tight text-zinc-100">{bot.name}</span>
                   <span className="hidden shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-medium @4xl:inline-flex" style={{ backgroundColor: palette?.softBg, color: palette?.badgeText }}>{modeLabel}</span>
                 </button>
                 {onToggleProactive && (
-                  <button
-                    type="button" onClick={() => onToggleProactive(bot)}
-                    title={isProactive ? 'Proactive ON — kliknij, aby wyłączyć' : 'Proactive OFF — kliknij, aby włączyć'}
-                    className={`hidden shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10.5px] font-medium transition-colors @3xl:inline-flex cursor-pointer ${isProactive ? 'border-emerald-400/30 bg-emerald-500/10 text-emerald-300' : 'border-white/[0.08] bg-[#141417] text-zinc-400 hover:text-zinc-200'}`}
-                  >
+                  <button type="button" onClick={() => onToggleProactive(bot)} title={isProactive ? 'Proactive ON — kliknij, aby wyłączyć' : 'Proactive OFF — kliknij, aby włączyć'} className={`hidden shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10.5px] font-medium transition-colors @3xl:inline-flex cursor-pointer ${isProactive ? 'border-emerald-400/30 bg-emerald-500/10 text-emerald-300' : 'border-white/[0.08] bg-[#141417] text-zinc-400 hover:text-zinc-200'}`}>
                     <span className={`h-1.5 w-1.5 rounded-full ${isProactive ? 'bg-emerald-400' : 'bg-zinc-500'}`} />Proactive
                   </button>
                 )}
@@ -177,39 +175,44 @@ export function BotWorkspace({
 
           {bot && (
             <div className="flex shrink-0 items-center gap-1.5">
-              {onNewChat && (
-                <button type="button" onClick={() => { onNewChat(); setHistoryRefresh((n) => n + 1); }} title="Nowy czat" aria-label="Nowy czat" className="flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-[#3B82F6]/35 bg-[#3B82F6]/15 px-2.5 text-[12px] font-medium text-blue-200 transition-colors hover:bg-[#3B82F6]/25 @2xl:px-3 cursor-pointer">
-                  <MessageSquarePlus className="h-3.5 w-3.5" /><span className="hidden @2xl:inline">Nowy czat</span>
+              <div className="md:hidden">
+                <ModelSelector selectedModelId={selectedModelId} selectedEffort={selectedEffort} onSelectModel={onSelectModel} disabled={isStreaming} />
+              </div>
+              <WorkspaceHeaderMenu
+                botId={bot.id} temporaryChat={temporaryChat} isProactive={isProactive} hasMessages={messages.length > 0} isStreaming={isStreaming}
+                canNewChat={Boolean(onNewChat)} canHistory={Boolean(onSelectThread && onDeleteThread)}
+                onNewChat={onNewChat ? () => { onNewChat(); setHistoryRefresh((n) => n + 1); } : undefined}
+                onToggleTemporary={() => setTemporaryChat((v) => !v)} onToggleProactive={onToggleProactive ? () => onToggleProactive(bot) : undefined}
+                onToggleHistory={handleToggleHistory} onOpenTasks={() => { setTaskCenterInitialId(null); setIsTaskCenterOpen(true); }}
+                onToggleNetwork={handleToggleNetwork} onEditBot={() => onEditBot(bot)} onClearChat={onClearChat} onToggleDetails={onToggleDetails}
+              />
+              <div className="hidden items-center gap-1.5 md:flex">
+                {onNewChat && (
+                  <button type="button" onClick={() => { onNewChat(); setHistoryRefresh((n) => n + 1); }} title="Nowy czat" aria-label="Nowy czat" className="flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-[#3B82F6]/35 bg-[#3B82F6]/15 px-2.5 text-[12px] font-medium text-blue-200 transition-colors hover:bg-[#3B82F6]/25 @2xl:px-3 cursor-pointer">
+                    <MessageSquarePlus className="h-3.5 w-3.5" /><span className="hidden @2xl:inline">Nowy czat</span>
+                  </button>
+                )}
+                <button type="button" onClick={() => setTemporaryChat((v) => !v)} aria-pressed={temporaryChat} title="Czat tymczasowy (incognito — bez zapisu w historii)" className={`flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-2 text-[11.5px] font-medium transition-colors @5xl:px-2.5 cursor-pointer ${temporaryChat ? 'border-amber-400/45 bg-amber-500/15 text-amber-200' : 'border-white/[0.08] bg-[#141417] text-zinc-400 hover:text-zinc-200'}`}>
+                  <EyeOff className="h-3.5 w-3.5" /><span className="hidden @5xl:inline">Temporary</span>
                 </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setTemporaryChat((v) => !v)}
-                aria-pressed={temporaryChat}
-                title="Czat tymczasowy (incognito — bez zapisu w historii)"
-                className={`flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-2 text-[11.5px] font-medium transition-colors @5xl:px-2.5 cursor-pointer ${
-                  temporaryChat ? 'border-amber-400/45 bg-amber-500/15 text-amber-200' : 'border-white/[0.08] bg-[#141417] text-zinc-400 hover:text-zinc-200'
-                }`}
-              >
-                <EyeOff className="h-3.5 w-3.5" /><span className="hidden @5xl:inline">Temporary</span>
-              </button>
-              <PersistentButton agentId={bot.id} />
-              {onSelectThread && onDeleteThread && (
-                <button type="button" onClick={handleToggleHistory} title="Historia czatów" aria-label="Historia czatów" aria-pressed={isHistoryOpen} className={`flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2 text-[12px] font-medium transition-colors @4xl:px-2.5 cursor-pointer ${isHistoryOpen ? 'border-[#3B82F6]/45 bg-[#3B82F6]/15 text-blue-200' : 'border-white/[0.08] bg-[#141417] text-zinc-300 hover:bg-[#1B1B20]'}`}>
-                  <History className="h-3.5 w-3.5" /><span className="hidden @4xl:inline">Historia</span>
+                <PersistentButton agentId={bot.id} />
+                {onSelectThread && onDeleteThread && (
+                  <button type="button" onClick={handleToggleHistory} title="Historia czatów" aria-label="Historia czatów" aria-pressed={isHistoryOpen} className={`flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2 text-[12px] font-medium transition-colors @4xl:px-2.5 cursor-pointer ${isHistoryOpen ? 'border-[#3B82F6]/45 bg-[#3B82F6]/15 text-blue-200' : 'border-white/[0.08] bg-[#141417] text-zinc-300 hover:bg-[#1B1B20]'}`}>
+                    <History className="h-3.5 w-3.5" /><span className="hidden @4xl:inline">Historia</span>
+                  </button>
+                )}
+                <button type="button" onClick={() => { setTaskCenterInitialId(null); setIsTaskCenterOpen(true); }} title="Centrum obserwowalności zadań" aria-label="Centrum zadań" aria-pressed={isTaskCenterOpen} className={`flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2 text-[12px] font-medium transition-colors @4xl:px-2.5 cursor-pointer ${isTaskCenterOpen ? 'border-[#3B82F6]/45 bg-[#3B82F6]/15 text-blue-200' : 'border-white/[0.08] bg-[#141417] text-zinc-300 hover:bg-[#1B1B20]'}`}>
+                  <Activity className="h-3.5 w-3.5" /><span className="hidden @4xl:inline">Zadania</span>
                 </button>
-              )}
-              <button type="button" onClick={() => { setTaskCenterInitialId(null); setIsTaskCenterOpen(true); }} title="Centrum obserwowalności zadań" aria-label="Centrum zadań" aria-pressed={isTaskCenterOpen} className={`flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2 text-[12px] font-medium transition-colors @4xl:px-2.5 cursor-pointer ${isTaskCenterOpen ? 'border-[#3B82F6]/45 bg-[#3B82F6]/15 text-blue-200' : 'border-white/[0.08] bg-[#141417] text-zinc-300 hover:bg-[#1B1B20]'}`}>
-                <Activity className="h-3.5 w-3.5" /><span className="hidden @4xl:inline">Zadania</span>
-              </button>
-              <button type="button" onClick={handleToggleNetwork} title="Sieć agentów" aria-label="Sieć agentów" aria-pressed={isNetworkOpen} className={`hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors @xl:flex cursor-pointer ${isNetworkOpen ? 'border-[#3B82F6]/45 bg-[#3B82F6]/15 text-blue-200' : 'border-white/[0.08] bg-[#141417] text-zinc-300 hover:bg-[#1B1B20]'}`}><Network className="h-3.5 w-3.5" /></button>
-              {messages.length > 0 && !isStreaming && onClearChat && (
-                <button type="button" onClick={onClearChat} title="Wyczyść czat" aria-label="Clear current chat" className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-[#141417] text-zinc-400 transition-colors hover:border-rose-500/30 hover:bg-rose-500/10 hover:text-rose-300 @2xl:flex cursor-pointer"><Trash2 className="h-3.5 w-3.5" /></button>
-              )}
-              <button type="button" onClick={() => onEditBot(bot)} title="Edytuj bota" aria-label="Edit bot" className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-[#141417] text-zinc-300 transition-colors hover:bg-[#1B1B20] @2xl:flex cursor-pointer"><Pencil className="h-3.5 w-3.5" /></button>
-              <button type="button" onClick={onToggleDetails} title={isDetailsOpen ? 'Ukryj szczegóły' : 'Szczegóły'} aria-label="Szczegóły" aria-pressed={isDetailsOpen} className={`flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2 text-[12px] font-medium transition-colors @5xl:px-2.5 cursor-pointer ${isDetailsOpen ? 'border-[#3B82F6]/45 bg-[#3B82F6]/15 text-blue-200' : 'border-white/[0.08] bg-[#141417] text-zinc-300 hover:bg-[#1B1B20]'}`}>
-                <PanelRight className="h-3.5 w-3.5" /><span className="hidden @5xl:inline">Szczegóły</span>
-              </button>
+                <button type="button" onClick={handleToggleNetwork} title="Sieć agentów" aria-label="Sieć agentów" aria-pressed={isNetworkOpen} className={`hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors @xl:flex cursor-pointer ${isNetworkOpen ? 'border-[#3B82F6]/45 bg-[#3B82F6]/15 text-blue-200' : 'border-white/[0.08] bg-[#141417] text-zinc-300 hover:bg-[#1B1B20]'}`}><Network className="h-3.5 w-3.5" /></button>
+                {messages.length > 0 && !isStreaming && onClearChat && (
+                  <button type="button" onClick={onClearChat} title="Wyczyść czat" aria-label="Clear current chat" className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-[#141417] text-zinc-400 transition-colors hover:border-rose-500/30 hover:bg-rose-500/10 hover:text-rose-300 @2xl:flex cursor-pointer"><Trash2 className="h-3.5 w-3.5" /></button>
+                )}
+                <button type="button" onClick={() => onEditBot(bot)} title="Edytuj bota" aria-label="Edit bot" className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-[#141417] text-zinc-300 transition-colors hover:bg-[#1B1B20] @2xl:flex cursor-pointer"><Pencil className="h-3.5 w-3.5" /></button>
+                <button type="button" onClick={onToggleDetails} title={isDetailsOpen ? 'Ukryj szczegóły' : 'Szczegóły'} aria-label="Szczegóły" aria-pressed={isDetailsOpen} className={`flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2 text-[12px] font-medium transition-colors @5xl:px-2.5 cursor-pointer ${isDetailsOpen ? 'border-[#3B82F6]/45 bg-[#3B82F6]/15 text-blue-200' : 'border-white/[0.08] bg-[#141417] text-zinc-300 hover:bg-[#1B1B20]'}`}>
+                  <PanelRight className="h-3.5 w-3.5" /><span className="hidden @5xl:inline">Szczegóły</span>
+                </button>
+              </div>
             </div>
           )}
         </header>

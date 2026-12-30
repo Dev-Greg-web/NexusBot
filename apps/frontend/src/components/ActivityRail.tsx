@@ -62,7 +62,7 @@ export const ActivityRail: React.FC<ActivityRailProps> = ({
   return (
     <aside
       aria-label="Nawigacja główna"
-      className={`flex h-full shrink-0 flex-col justify-between border-r border-white/[0.08] bg-[#0A0A0C] py-2.5 transition-[width] duration-150 ${
+      className={`hidden h-full shrink-0 flex-col justify-between border-r border-white/[0.08] bg-[#0A0A0C] py-2.5 transition-[width] duration-150 md:flex ${
         collapsed ? 'w-[54px] items-center px-0' : 'w-[184px] px-2.5'
       }`}
     >

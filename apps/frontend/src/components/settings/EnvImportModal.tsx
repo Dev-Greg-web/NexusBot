@@ -93,9 +93,9 @@ export function EnvImportModal({ isOpen, onClose, onImported }: EnvImportModalPr
   const newCount = preview ? preview.summary.gemini.newCount + preview.summary.openrouter.newCount + preview.summary.groq.newCount : 0;
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Importuj plik .env">
+    <div className="fixed inset-0 z-[60] flex items-end justify-center p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Importuj plik .env">
       <div className="fixed inset-0 bg-black/65 backdrop-blur-[3px]" onClick={onClose} aria-hidden="true" />
-      <div className="relative z-10 flex max-h-[88vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-white/[0.1] bg-[#121216] shadow-2xl">
+      <div className="relative z-10 flex max-h-[95dvh] w-full max-w-[100vw] flex-col overflow-hidden rounded-t-2xl border border-white/[0.1] bg-[#121216] shadow-2xl sm:max-h-[88dvh] sm:max-w-xl sm:rounded-2xl">
         <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-3.5">
           <div className="flex items-center gap-2.5">
             <FileUp className="h-4 w-4 text-[#3B82F6]" />
@@ -184,7 +184,7 @@ export function EnvImportModal({ isOpen, onClose, onImported }: EnvImportModalPr
           </p>
         </div>
 
-        <div className="flex items-center justify-end gap-2 border-t border-white/[0.08] px-5 py-3">
+        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-white/[0.08] bg-[#121216] px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5 sm:pb-3">
           <button type="button" onClick={onClose} className="h-8 rounded-lg border border-white/10 px-3 text-[12px] text-zinc-300 hover:bg-white/10 cursor-pointer">
             Zamknij
           </button>

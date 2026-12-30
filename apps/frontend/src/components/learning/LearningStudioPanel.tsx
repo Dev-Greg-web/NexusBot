@@ -80,7 +80,7 @@ export const LearningStudioPanel: React.FC<LearningStudioPanelProps> = ({ initia
   ];
 
   return (
-    <div className="flex h-full w-full flex-col gap-5 overflow-auto bg-[#0A0A0C] p-6 text-zinc-100">
+    <div className="flex h-full w-full flex-col gap-4 overflow-auto bg-[#0A0A0C] p-3 text-zinc-100 sm:gap-5 sm:p-6">
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-5">
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {kpis.map(({ label, value, Icon, tone }) => (
@@ -94,7 +94,7 @@ export const LearningStudioPanel: React.FC<LearningStudioPanelProps> = ({ initia
           ))}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 border-b border-white/[0.08] pb-3">
+        <div className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto border-b border-white/[0.08] pb-3 sm:flex-wrap sm:overflow-visible">
           {([
             ['flashcards', 'Fiszki (SM-2)'],
             ['quizzes', 'Quizy'],
@@ -105,7 +105,7 @@ export const LearningStudioPanel: React.FC<LearningStudioPanelProps> = ({ initia
               key={key}
               type="button"
               onClick={() => setTab(key)}
-              className={`rounded-xl px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+              className={`shrink-0 whitespace-nowrap rounded-xl px-3.5 py-2 sm:py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                 tab === key
                   ? 'bg-[#3B82F6] text-white'
                   : 'border border-white/[0.08] bg-[#141417] text-zinc-300 hover:bg-[#1B1B20]'

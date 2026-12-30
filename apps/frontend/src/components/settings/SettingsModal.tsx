@@ -87,7 +87,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
       key={id}
       type="button"
       onClick={() => setTab(id)}
-      className={`relative flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium transition-colors cursor-pointer ${
+      className={`relative flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-[12.5px] sm:text-[13px] font-medium transition-colors cursor-pointer ${
         tab === id
           ? 'bg-[#3B82F6]/15 text-[#3B82F6]'
           : 'text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-100'
@@ -101,14 +101,14 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5"
+      className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-5"
       role="dialog"
       aria-modal="true"
       aria-labelledby="settings-modal-title"
     >
       <div className="fixed inset-0 bg-black/60 backdrop-blur-[3px]" onClick={onClose} aria-hidden="true" />
-      <div className="relative z-10 flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-white/[0.1] bg-[#0F0F13] shadow-2xl shadow-black/60">
-        <div className="flex shrink-0 items-center justify-between border-b border-white/[0.08] bg-[#141417] px-5 py-4">
+      <div className="relative z-10 flex max-h-[95dvh] w-full max-w-[100vw] flex-col overflow-hidden rounded-t-2xl border border-white/[0.1] bg-[#0F0F13] shadow-2xl shadow-black/60 sm:max-h-[90dvh] sm:max-w-4xl sm:rounded-2xl">
+        <div className="flex shrink-0 items-center justify-between border-b border-white/[0.08] bg-[#141417] px-4 py-3.5 sm:px-5 sm:py-4">
           <div>
             <h2 id="settings-modal-title" className="text-[16px] font-semibold text-[var(--nx-text)]">
               Settings
@@ -128,7 +128,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
-          <nav className="flex shrink-0 gap-1 border-b border-white/[0.08] bg-[#0F0F13] p-3 sm:w-52 sm:flex-col sm:border-b-0 sm:border-r">
+          <nav className="no-scrollbar flex shrink-0 flex-nowrap gap-1 overflow-x-auto border-b border-white/[0.08] bg-[#0F0F13] p-2.5 sm:w-52 sm:flex-col sm:overflow-visible sm:border-b-0 sm:border-r sm:p-3">
             {navBtn('providers', 'AI Providers', Cpu)}
             {navBtn('catalog', 'Model Catalog', Layers)}
             {navBtn('router', 'Smart Router', Route)}
@@ -137,7 +137,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
             {navBtn('dock', 'Dock Settings', SlidersHorizontal)}
           </nav>
 
-          <div className="nx-scroll flex-1 overflow-y-auto p-5">
+          <div className="nx-scroll flex-1 overflow-y-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-5">
             {tab === 'providers' && (
               <div className="space-y-4">
                 <div className="flex items-center justify-between gap-2">

@@ -120,23 +120,23 @@ export function PersistentMissionModal({ agentId, onClose, onCreated }: Persiste
     }
   };
 
-  const inputCls = 'w-full rounded-lg border border-white/[0.1] bg-[#0D0D10] px-2.5 py-2 text-[12px] text-zinc-100 outline-none focus:border-emerald-500/60';
+  const inputCls = 'w-full rounded-lg border border-white/[0.1] bg-[#0D0D10] px-2.5 py-2 text-base sm:text-[12px] text-zinc-100 outline-none focus:border-emerald-500/60';
   const lblCls = 'mb-1 block text-[10.5px] font-semibold uppercase tracking-wider text-zinc-400';
 
   return createPortal(
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs" onClick={onClose}>
-      <div role="dialog" aria-label="Misja w tle PERSISTENT" onClick={(e) => e.stopPropagation()} className="w-full max-w-xl rounded-2xl border border-emerald-500/25 bg-[#141417] text-zinc-100 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-3">
+    <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/75 p-0 backdrop-blur-xs sm:items-center sm:p-4" onClick={onClose}>
+      <div role="dialog" aria-label="Misja w tle PERSISTENT" onClick={(e) => e.stopPropagation()} className="flex max-h-[95dvh] w-full max-w-[100vw] flex-col overflow-hidden rounded-t-2xl border border-emerald-500/25 bg-[#141417] text-zinc-100 shadow-2xl sm:max-w-xl sm:rounded-2xl">
+        <div className="flex shrink-0 items-center justify-between border-b border-white/[0.08] px-4 py-3 sm:px-5">
           <div className="flex items-center gap-2">
             <Clock className="h-4 w-4 text-emerald-400" />
             <h3 className="text-[14px] font-semibold">PERSISTENT — Misja autonomiczna</h3>
           </div>
-          <button type="button" onClick={onClose} aria-label="Zamknij" className="rounded-lg p-1 text-zinc-400 hover:bg-white/[0.08] hover:text-white cursor-pointer">
+          <button type="button" onClick={onClose} aria-label="Zamknij" className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg text-zinc-400 hover:bg-white/[0.08] hover:text-white sm:min-h-0 sm:min-w-0 sm:p-1 cursor-pointer">
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="max-h-[75vh] space-y-3.5 overflow-y-auto px-5 py-4">
+        <div className="nx-scroll flex-1 space-y-3.5 overflow-y-auto px-4 py-4 sm:max-h-[75dvh] sm:px-5">
           <div>
             <label className={lblCls}>Tryb wykonania</label>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -266,9 +266,9 @@ export function PersistentMissionModal({ agentId, onClose, onCreated }: Persiste
           {error && <p className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-[11.5px] text-rose-200">{error}</p>}
         </div>
 
-        <div className="flex items-center justify-end gap-2 border-t border-white/[0.08] px-5 py-3">
-          <button type="button" onClick={onClose} className="rounded-lg border border-white/[0.1] px-3.5 py-1.5 text-[12px] text-zinc-300 hover:bg-white/[0.06] cursor-pointer">Anuluj</button>
-          <button type="button" disabled={saving || goalPrompt.trim().length < 4} onClick={() => void handleSubmit()} className="rounded-lg bg-emerald-600 px-4 py-1.5 text-[12px] font-semibold text-white hover:bg-emerald-500 disabled:opacity-45 cursor-pointer">
+        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-white/[0.08] bg-[#141417] px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5 sm:pb-3">
+          <button type="button" onClick={onClose} className="min-h-[42px] sm:min-h-0 rounded-lg border border-white/[0.1] px-4 py-2 sm:px-3.5 sm:py-1.5 text-[12px] text-zinc-300 hover:bg-white/[0.06] cursor-pointer">Anuluj</button>
+          <button type="button" disabled={saving || goalPrompt.trim().length < 4} onClick={() => void handleSubmit()} className="min-h-[42px] sm:min-h-0 rounded-lg bg-emerald-600 px-5 py-2 sm:px-4 sm:py-1.5 text-[12px] font-semibold text-white hover:bg-emerald-500 disabled:opacity-45 cursor-pointer">
             {saving ? 'Uruchamianie…' : 'Uruchom misję'}
           </button>
         </div>

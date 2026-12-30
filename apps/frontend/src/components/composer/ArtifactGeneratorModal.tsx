@@ -54,6 +54,7 @@ export function ArtifactGeneratorModal({
     scale: 1, opacity: 0.06, rotation: -32, replaceFooter: false,
   });
   const [error, setError] = useState<string | null>(null);
+  const [mobileTab, setMobileTab] = useState<'settings' | 'preview'>('settings');
 
   useEffect(() => { void fetchArtifactThemesApi().then(setThemes); }, []);
 
@@ -109,25 +110,30 @@ export function ArtifactGeneratorModal({
     });
   };
 
-  const inputCls = 'w-full rounded-lg border border-white/[0.1] bg-[#0D0D10] px-2.5 py-1.5 text-[12px] text-zinc-100 outline-none focus:border-[#3B82F6]/60';
+  const inputCls = 'w-full rounded-lg border border-white/[0.1] bg-[#0D0D10] px-2.5 py-2 sm:py-1.5 text-base sm:text-[12px] text-zinc-100 outline-none focus:border-[#3B82F6]/60';
   const lblCls = 'mb-1 block text-[10.5px] font-semibold uppercase tracking-wider text-zinc-400';
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
-      <div role="dialog" aria-label="Generuj artefakt" className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-white/[0.1] bg-[#141417] text-zinc-100 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-3">
+    <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/75 p-0 backdrop-blur-xs sm:items-center sm:p-4">
+      <div role="dialog" aria-label="Generuj artefakt" className="flex max-h-[95dvh] w-full max-w-[100vw] flex-col overflow-hidden rounded-t-2xl border border-white/[0.1] bg-[#141417] text-zinc-100 shadow-2xl sm:max-h-[92dvh] sm:max-w-5xl sm:rounded-2xl">
+        <div className="flex shrink-0 items-center justify-between border-b border-white/[0.08] px-4 py-3 sm:px-5">
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-blue-400" />
             <h3 className="text-[14px] font-semibold">Generuj artefakt</h3>
           </div>
-          <button type="button" onClick={() => { onCancel?.(); onClose(); }} className="rounded-lg p-1 text-zinc-400 hover:bg-white/[0.08] hover:text-white cursor-pointer">
+          <button type="button" onClick={() => { onCancel?.(); onClose(); }} className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg text-zinc-400 hover:bg-white/[0.08] hover:text-white sm:min-h-0 sm:min-w-0 sm:p-1 cursor-pointer">
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="nx-scroll flex-1 overflow-y-auto px-5 py-4">
+        <div className="flex shrink-0 border-b border-white/[0.08] bg-[#101014] px-4 py-1.5 lg:hidden">
+          <button type="button" onClick={() => setMobileTab('settings')} className={`flex-1 rounded-lg py-2 text-[12px] font-semibold cursor-pointer ${mobileTab === 'settings' ? 'bg-[#3B82F6]/20 text-blue-200' : 'text-zinc-400'}`}>Ustawienia</button>
+          <button type="button" onClick={() => setMobileTab('preview')} className={`flex-1 rounded-lg py-2 text-[12px] font-semibold cursor-pointer ${mobileTab === 'preview' ? 'bg-[#3B82F6]/20 text-blue-200' : 'text-zinc-400'}`}>Podgląd</button>
+        </div>
+
+        <div className="nx-scroll flex-1 overflow-y-auto px-4 py-4 sm:px-5">
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_290px]">
-            <div className="space-y-3.5">
+            <div className={`space-y-3.5 ${mobileTab === 'preview' ? 'hidden lg:block' : 'block'}`}>
               <div>
                 <label className={lblCls}>Temat dokumentu *</label>
                 <textarea rows={2} value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="Np. Analiza rynku energii słonecznej w Polsce 2026" className={inputCls} />
@@ -234,24 +240,26 @@ export function ArtifactGeneratorModal({
               {error && <p className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-[11.5px] text-rose-200">{error}</p>}
             </div>
 
-            <ArtifactLivePreview
-              topic={topic}
-              format={format}
-              theme={selectedTheme}
-              isAutoTheme={theme === 'auto'}
-              pageCount={targetPages}
-              xlsxScope={xlsxScope}
-              includeFooter={includeFooter}
-              includeSources={includeSources}
-              footerText={footerText}
-              watermark={wm}
-            />
+            <div className={mobileTab === 'settings' ? 'hidden lg:block' : 'block'}>
+              <ArtifactLivePreview
+                topic={topic}
+                format={format}
+                theme={selectedTheme}
+                isAutoTheme={theme === 'auto'}
+                pageCount={targetPages}
+                xlsxScope={xlsxScope}
+                includeFooter={includeFooter}
+                includeSources={includeSources}
+                footerText={footerText}
+                watermark={wm}
+              />
+            </div>
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2 border-t border-white/[0.08] px-5 py-3">
-          <button type="button" onClick={() => { onCancel?.(); onClose(); }} className="rounded-lg border border-white/[0.1] px-3.5 py-1.5 text-[12px] text-zinc-300 hover:bg-white/[0.06] cursor-pointer">Anuluj</button>
-          <button type="button" disabled={!topicValid} onClick={handleSubmit} className="flex items-center gap-1.5 rounded-lg bg-[#3B82F6] px-4 py-1.5 text-[12px] font-semibold text-white hover:bg-blue-500 disabled:opacity-45 cursor-pointer">
+        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-white/[0.08] bg-[#141417] px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5 sm:pb-3">
+          <button type="button" onClick={() => { onCancel?.(); onClose(); }} className="min-h-[42px] sm:min-h-0 rounded-lg border border-white/[0.1] px-4 py-2 sm:px-3.5 sm:py-1.5 text-[12px] text-zinc-300 hover:bg-white/[0.06] cursor-pointer">Anuluj</button>
+          <button type="button" disabled={!topicValid} onClick={handleSubmit} className="flex min-h-[42px] sm:min-h-0 items-center gap-1.5 rounded-lg bg-[#3B82F6] px-5 py-2 sm:px-4 sm:py-1.5 text-[12px] font-semibold text-white hover:bg-blue-500 disabled:opacity-45 cursor-pointer">
             <Sparkles className="h-3.5 w-3.5" />
             Generuj
           </button>

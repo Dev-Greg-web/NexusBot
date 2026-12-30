@@ -42,7 +42,7 @@ export const WorkflowsDock: React.FC<WorkflowsDockProps> = ({
   onJumpToNode, onPickNode, onPickMany, onClosePicker,
 }) => (
   <>
-    <div className="absolute bottom-4 left-4 z-20 flex items-center gap-1 rounded-xl border border-white/15 bg-zinc-950/90 px-2 py-1 text-[11px] backdrop-blur">
+    <div className="absolute bottom-4 left-4 z-20 hidden items-center gap-1 rounded-xl border border-white/15 bg-zinc-950/90 px-2 py-1 text-[11px] backdrop-blur md:flex">
       <button type="button" onClick={() => onZoomChange(Math.max(0.25, Number((zoom - 0.1).toFixed(2))))} className="rounded p-1 hover:bg-white/10 cursor-pointer"><ZoomOut className="h-3.5 w-3.5" /></button>
       <span className="w-10 text-center font-mono">{Math.round(zoom * 100)}%</span>
       <button type="button" onClick={() => onZoomChange(Math.min(2, Number((zoom + 0.1).toFixed(2))))} className="rounded p-1 hover:bg-white/10 cursor-pointer"><ZoomIn className="h-3.5 w-3.5" /></button>
@@ -50,14 +50,14 @@ export const WorkflowsDock: React.FC<WorkflowsDockProps> = ({
       <button type="button" onClick={onAutoLayout} title="Auto-Layout" className="rounded p-1 hover:bg-white/10 cursor-pointer"><LayoutGrid className="h-3.5 w-3.5" /></button>
     </div>
 
-    <div className="absolute bottom-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-2xl border border-white/15 bg-zinc-950/90 px-2 py-1.5 text-xs shadow-2xl backdrop-blur">
+    <div className="absolute bottom-4 left-1/2 z-20 flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-1 rounded-2xl border border-white/15 bg-zinc-950/90 px-2 py-1.5 text-xs shadow-2xl backdrop-blur">
       <button type="button" onClick={() => onToolChange('select')} className={`rounded-lg p-1.5 cursor-pointer ${tool === 'select' ? 'bg-white/15 text-white' : 'text-zinc-400'}`}><MousePointer2 className="h-4 w-4" /></button>
       <button type="button" onClick={() => onToolChange('pan')} className={`rounded-lg p-1.5 cursor-pointer ${tool === 'pan' ? 'bg-white/15 text-white' : 'text-zinc-400'}`}><Hand className="h-4 w-4" /></button>
       <button type="button" onClick={(e) => { e.stopPropagation(); onToggleSearch(); }} className="rounded-lg p-1.5 text-zinc-400 hover:text-white cursor-pointer"><Search className="h-4 w-4" /></button>
-      <button type="button" onClick={(e) => { e.stopPropagation(); onTogglePicker(); }} className="ml-1 inline-flex items-center gap-1 rounded-xl bg-white px-3 py-1.5 font-semibold text-zinc-950 hover:bg-zinc-200 cursor-pointer"><Plus className="h-3.5 w-3.5" /> Dodaj węzeł</button>
+      <button type="button" onClick={(e) => { e.stopPropagation(); onTogglePicker(); }} className="ml-1 inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl bg-white px-3 py-1.5 font-semibold text-zinc-950 hover:bg-zinc-200 cursor-pointer"><Plus className="h-3.5 w-3.5" /> Dodaj węzeł</button>
     </div>
 
-    <div className="absolute bottom-4 right-4 z-20 flex flex-col items-end gap-2">
+    <div className="absolute bottom-4 right-4 z-20 hidden flex-col items-end gap-2 md:flex">
       {logsOpen && (
         <div className="w-80 rounded-xl border border-white/15 bg-zinc-950/95 p-3 text-[11px] shadow-2xl">
           <p className={`mb-1.5 font-semibold ${validation.ok ? 'text-emerald-400' : 'text-rose-400'}`}>{validation.ok ? 'Graf poprawny (DAG)' : validation.error}</p>

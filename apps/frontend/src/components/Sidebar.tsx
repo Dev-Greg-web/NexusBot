@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ChevronDown, ChevronRight, Pin, Plus, Search, Sparkles, X } from 'lucide-react';
 import type { Bot } from '../types/bot';
 import type { WorkspaceItem } from '../utils/workspacesApi';
@@ -41,6 +41,13 @@ export function Sidebar({
   const [pinnedOpen, setPinnedOpen] = useState(true);
   const [rosterOpen, setRosterOpen] = useState(true);
 
+  useEffect(() => {
+    if (!isMobileOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onCloseMobile(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isMobileOpen, onCloseMobile]);
+
   const normalized = searchQuery.trim().toLowerCase();
   const filteredBots = normalized
     ? bots.filter(
@@ -78,7 +85,7 @@ export function Sidebar({
   );
 
   const sidebarContent = (
-    <aside className="flex h-full w-[256px] shrink-0 flex-col border-r border-[var(--nx-border)] bg-[var(--nx-sidebar)] select-none">
+    <aside className="flex h-full w-[min(85vw,272px)] sm:w-[256px] shrink-0 flex-col border-r border-[var(--nx-border)] bg-[var(--nx-sidebar)] select-none">
       {/* Header */}
       <div className="flex h-12 items-center justify-between border-b border-[var(--nx-border)] px-3.5">
         <div className="flex items-center gap-2">
@@ -93,7 +100,7 @@ export function Sidebar({
           type="button"
           onClick={onCloseMobile}
           aria-label="Zamknij listę botów"
-          className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--nx-text-muted)] hover:bg-[var(--nx-surface-hover)] hover:text-[var(--nx-text)] lg:hidden cursor-pointer"
+          className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg text-[var(--nx-text-muted)] hover:bg-[var(--nx-surface-hover)] hover:text-[var(--nx-text)] lg:hidden cursor-pointer"
         >
           <X className="h-4 w-4" />
         </button>
@@ -131,7 +138,7 @@ export function Sidebar({
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="Szukaj botów..."
             aria-label="Search bots"
-            className="h-8 w-full rounded-xl border border-[var(--nx-border)] bg-[var(--nx-input)] pl-8 pr-7 text-[12.5px] text-[var(--nx-text)] placeholder:text-[var(--nx-text-muted)] outline-none transition-colors focus:border-[#3B82F6]/60"
+            className="h-10 sm:h-8 w-full rounded-xl border border-[var(--nx-border)] bg-[var(--nx-input)] pl-8 pr-7 text-base sm:text-[12.5px] text-[var(--nx-text)] placeholder:text-[var(--nx-text-muted)] outline-none transition-colors focus:border-[#3B82F6]/60"
           />
           {searchQuery && (
             <button

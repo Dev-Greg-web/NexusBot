@@ -116,7 +116,7 @@ export const StudyGuidePanel: React.FC<StudyGuidePanelProps> = ({
   };
 
   return (
-    <div className="flex h-full min-h-[540px] w-full gap-4">
+    <div className="flex h-full min-h-[420px] w-full flex-col gap-4 lg:min-h-[540px] lg:flex-row">
       <div className="flex min-w-0 flex-1 flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-white/[0.08] bg-[#141417] p-3">
           <BookOpen className="ml-1 h-4 w-4 shrink-0 text-[#3B82F6]" />
@@ -126,7 +126,7 @@ export const StudyGuidePanel: React.FC<StudyGuidePanelProps> = ({
             onChange={(e) => setTopicInput(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && topicInput.trim()) void runGenerate({ topic: topicInput.trim() }); }}
             placeholder="Wpisz temat przewodnika do nauki (np. Architektura Transformerów)..."
-            className="min-w-[200px] flex-1 bg-transparent px-2 py-1 text-xs text-zinc-100 outline-none placeholder:text-zinc-500"
+            className="min-w-0 w-full flex-1 bg-transparent px-2 py-1 text-base sm:min-w-[200px] sm:text-xs text-zinc-100 outline-none placeholder:text-zinc-500"
           />
           <button
             type="button"

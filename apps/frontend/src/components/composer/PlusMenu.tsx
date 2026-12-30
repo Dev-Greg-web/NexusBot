@@ -61,7 +61,7 @@ export function PlusMenu(p: PlusMenuProps) {
   };
 
   const rowCls = (active?: boolean) =>
-    `flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[12px] font-medium transition-colors cursor-pointer ${
+    `flex min-h-[40px] sm:min-h-0 w-full items-center gap-2.5 rounded-lg px-2.5 py-2 sm:py-1.5 text-left text-[12.5px] sm:text-[12px] font-medium transition-colors cursor-pointer ${
       active
         ? 'bg-[#3B82F6]/15 text-blue-200'
         : 'text-zinc-300 hover:bg-white/[0.06] hover:text-white'
@@ -71,7 +71,7 @@ export function PlusMenu(p: PlusMenuProps) {
     <div
       role="menu"
       aria-label="Opcje wiadomości"
-      className="absolute bottom-full left-0 z-50 mb-2 w-72 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#141417] p-1.5 shadow-2xl shadow-black/70"
+      className="no-scrollbar absolute bottom-full left-0 z-50 mb-2 max-h-[68dvh] w-[min(18rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-white/[0.08] bg-[#141417] p-1.5 shadow-2xl shadow-black/70"
     >
       <p className="px-2.5 pb-1 pt-0.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">Tryby</p>
       <button type="button" role="menuitem" onClick={p.onToggleCanvas} className={rowCls(p.canvasMode)}>

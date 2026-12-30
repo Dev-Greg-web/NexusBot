@@ -16,6 +16,7 @@ import { LearningStudioPanel } from './components/learning/LearningStudioPanel';
 import { LiveQuotaBar } from './components/LiveQuotaBar';
 import { MediaVaultPanel } from './components/media/MediaVaultPanel';
 import { MissionControlPanel } from './components/MissionControlPanel';
+import { MobileBottomNav } from './components/MobileBottomNav';
 import { NotificationCenter } from './components/NotificationCenter';
 import { PulsePanel } from './components/proactive/PulsePanel';
 import { ScheduledTasksPanel } from './components/schedules/ScheduledTasksPanel';
@@ -208,7 +209,7 @@ export default function App() {
   }
 
   return (
-    <div className="flex h-screen w-full flex-col overflow-hidden bg-[var(--nx-bg)] text-[var(--nx-text)]">
+    <div className="flex h-[100dvh] w-full flex-col overflow-hidden bg-[var(--nx-bg)] text-[var(--nx-text)]">
       {showComputerBanner && computerStatus && (
         <ComputerUseBanner status={computerStatus} onStatusChange={setComputerStatus} onOpenPanel={() => setActiveView('computer')} />
       )}
@@ -240,15 +241,10 @@ export default function App() {
                   onOpenMobileSidebar={() => setIsMobileSidebarOpen(true)} onToggleDetails={() => setIsDetailsOpen((v) => !v)}
                   onEditBot={openEditModal} onCreateBot={openCreateModal} onSendMessage={sendMessage}
                   onStopGeneration={selectedBot ? () => cancelBotStream(selectedBot.id) : undefined}
-                  onDeleteMessage={deleteMessage} onEditMessage={editAndRegenerate}
-                  onClearChat={clearCurrentChat} onNewChat={startNewChat} onSelectThread={selectThread} onDeleteThread={deleteThread}
-                  pendingArtifactModal={pendingArtifactModal}
-                  onArtifactStart={markArtifactStarted}
-                  onArtifactCancel={markArtifactCancelled}
-                  onArtifactDismiss={() => setPendingArtifactModal(null)}
-                  onArtifactGenerated={markArtifactGenerated}
-                  onArtifactSubmitBackground={startBackgroundArtifact}
-                  onReopenArtifactConfig={reopenArtifactModal}
+                  onDeleteMessage={deleteMessage} onEditMessage={editAndRegenerate} onClearChat={clearCurrentChat} onNewChat={startNewChat} onSelectThread={selectThread} onDeleteThread={deleteThread}
+                  pendingArtifactModal={pendingArtifactModal} onArtifactStart={markArtifactStarted} onArtifactCancel={markArtifactCancelled}
+                  onArtifactDismiss={() => setPendingArtifactModal(null)} onArtifactGenerated={markArtifactGenerated}
+                  onArtifactSubmitBackground={startBackgroundArtifact} onReopenArtifactConfig={reopenArtifactModal}
                 />
               </ErrorBoundary>
               <BotDetailsPanel
@@ -273,8 +269,12 @@ export default function App() {
       </div>
       <LiveQuotaBar
         workingCount={mergedWorkingBotIds.length} emergencyStoppedFallback={Boolean(computerStatus?.emergencyStopped)}
-        onOpenCommandPalette={() => setIsCmdOpen(true)} onOpenConnectors={() => setIsSettingsOpen(true)}
-        onOpenMissionControl={() => setActiveView('mission')}
+        onOpenCommandPalette={() => setIsCmdOpen(true)} onOpenConnectors={() => setIsSettingsOpen(true)} onOpenMissionControl={() => setActiveView('mission')}
+      />
+      <MobileBottomNav
+        activeView={activeView} theme={theme} unreadNotifications={unreadNotifications} pendingApprovals={pendingApprovals} emergencyStopped={Boolean(computerStatus?.emergencyStopped)}
+        onSelectView={setActiveView} onOpenCommandPalette={() => setIsCmdOpen(true)} onOpenNotifications={() => setIsNotificationsOpen(true)} onOpenApprovals={() => setIsApprovalsOpen(true)}
+        onToggleTheme={toggleTheme} onEmergencyStop={handleEmergencyStop} onOpenSettings={() => setIsSettingsOpen(true)}
       />
       {contextMenu && (
         <ContextMenu bot={contextMenu.bot} x={contextMenu.x} y={contextMenu.y} onClose={() => setContextMenu(null)} onOpen={(b) => { setSelectedBotId(b.id); setActiveView('chat'); }} onTogglePin={handleTogglePin} onEdit={openEditModal} onChangeIcon={openIconModal} onDelete={setDeleteTarget} />
@@ -289,7 +289,7 @@ export default function App() {
       <ErrorBoundary label="Settings"><SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} /></ErrorBoundary>
       <NotificationCenter isOpen={isNotificationsOpen} bots={bots} onClose={() => setIsNotificationsOpen(false)} onUnreadChange={setUnreadNotifications} onSelectAgent={(id) => { setSelectedBotId(id); setActiveView('chat'); }} />
       <ApprovalInboxDrawer isOpen={isApprovalsOpen} onClose={() => setIsApprovalsOpen(false)} onPendingCountChange={setPendingApprovals} />
-      {toast && <div role="status" aria-live="polite" className="pointer-events-none fixed bottom-10 left-1/2 z-[60] -translate-x-1/2 rounded-full border border-[var(--nx-border-strong)] bg-[var(--nx-surface)] px-4 py-2 text-[12.5px] font-medium text-[var(--nx-text)] shadow-lg shadow-black/25">{toast}</div>}
+      {toast && <div role="status" aria-live="polite" className="pointer-events-none fixed bottom-20 md:bottom-10 left-1/2 z-[60] max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-full border border-[var(--nx-border-strong)] bg-[var(--nx-surface)] px-4 py-2 text-center text-[12.5px] font-medium text-[var(--nx-text)] shadow-lg shadow-black/25">{toast}</div>}
       <DesktopControlHandoff />
       <UpdateBanner />
     </div>

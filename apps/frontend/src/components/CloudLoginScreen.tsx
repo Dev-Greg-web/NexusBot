@@ -31,7 +31,7 @@ export function CloudLoginScreen({ onSuccess }: CloudLoginScreenProps) {
   };
 
   return (
-    <div className="flex min-h-screen w-full items-center justify-center bg-[var(--nx-bg)] px-4 text-[var(--nx-text)]">
+    <div className="flex min-h-[100dvh] w-full items-center justify-center bg-[var(--nx-bg)] px-4 pb-[env(safe-area-inset-bottom)] text-[var(--nx-text)]">
       <form
         onSubmit={(e) => void handleSubmit(e)}
         className="w-full max-w-sm rounded-2xl border border-[var(--nx-border-strong)] bg-[var(--nx-surface)] p-6 shadow-xl shadow-black/25"
@@ -57,7 +57,7 @@ export function CloudLoginScreen({ onSuccess }: CloudLoginScreenProps) {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           placeholder="NEXUS_ADMIN_PASSWORD"
-          className="w-full rounded-xl border border-[var(--nx-border-strong)] bg-[var(--nx-bg)] px-3.5 py-2.5 text-[13px] text-[var(--nx-text)] outline-none transition focus:border-[var(--nx-accent)]"
+          className="min-h-[44px] w-full rounded-xl border border-[var(--nx-border-strong)] bg-[var(--nx-bg)] px-3.5 py-2.5 text-base sm:text-[13px] text-[var(--nx-text)] outline-none transition focus:border-[var(--nx-accent)]"
         />
 
         {error && (
@@ -69,7 +69,7 @@ export function CloudLoginScreen({ onSuccess }: CloudLoginScreenProps) {
         <button
           type="submit"
           disabled={submitting}
-          className="mt-4 w-full rounded-xl bg-[var(--nx-accent)] px-4 py-2.5 text-[13px] font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+          className="mt-4 min-h-[44px] w-full rounded-xl bg-[var(--nx-accent)] px-4 py-2.5 text-[14px] sm:text-[13px] font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {submitting ? 'Logowanie...' : 'Zaloguj'}
         </button>

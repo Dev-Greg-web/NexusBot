@@ -158,12 +158,12 @@ export const ChatMessageItem = memo(function ChatMessageItem({
             />
           ) : (
             <div
-              className={`rounded-2xl text-[14px] leading-relaxed ${
+              className={`min-w-0 max-w-full overflow-x-auto rounded-2xl text-[14px] leading-relaxed ${
                 msg.role === 'user'
-                  ? 'max-w-[82%] whitespace-pre-wrap rounded-tr-sm border border-[#3B82F6]/30 bg-[#171B26] px-4 py-2.5 text-zinc-100 shadow-sm'
+                  ? 'max-w-[88%] sm:max-w-[82%] whitespace-pre-wrap break-words rounded-tr-sm border border-[#3B82F6]/30 bg-[#171B26] px-3.5 py-2.5 sm:px-4 text-zinc-100 shadow-sm'
                   : msg.error
-                    ? 'max-w-[88%] whitespace-pre-wrap rounded-xl border border-rose-500/25 bg-rose-500/[0.08] px-3.5 py-2.5 text-[13px] text-rose-300'
-                    : 'w-full max-w-[96%] border border-white/[0.07] bg-[#121216] px-5 py-4 text-zinc-100 shadow-sm'
+                    ? 'max-w-[92%] sm:max-w-[88%] whitespace-pre-wrap break-words rounded-xl border border-rose-500/25 bg-rose-500/[0.08] px-3.5 py-2.5 text-[13px] text-rose-300'
+                    : 'w-full max-w-full sm:max-w-[96%] border border-white/[0.07] bg-[#121216] px-3.5 py-3 sm:px-5 sm:py-4 text-zinc-100 shadow-sm'
               }`}
             >
               {msg.role === 'assistant' && !msg.error ? (

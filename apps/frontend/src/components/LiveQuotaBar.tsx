@@ -71,7 +71,7 @@ export const LiveQuotaBar: React.FC<LiveQuotaBarProps> = ({
   const mcpTotal = data?.totalConnectorsCount ?? 0;
 
   return (
-    <footer className="flex h-7 shrink-0 items-center justify-between border-t border-[var(--nx-border)] bg-[var(--nx-panel)] px-3 text-[11px] text-[var(--nx-text-muted)] dark:bg-[#0C0C0F]">
+    <footer className="hidden h-7 shrink-0 items-center justify-between border-t border-[var(--nx-border)] bg-[var(--nx-panel)] px-3 text-[11px] text-[var(--nx-text-muted)] dark:bg-[#0C0C0F] md:flex">
       {/* Left */}
       <div className="flex items-center gap-3 min-w-0">
         <span className="inline-flex items-center gap-1.5 font-medium">

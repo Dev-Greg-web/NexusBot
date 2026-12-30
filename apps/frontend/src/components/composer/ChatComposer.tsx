@@ -176,7 +176,7 @@ export function ChatComposer({
   const hasModes = canvasMode || deepResearch || planFirst || factCheck || tone !== 'default' || Boolean(clipboardText || workingDir || secondBot);
 
   return (
-    <div className="shrink-0 px-4 pb-4 pt-1 sm:px-6">
+    <div className="shrink-0 px-3 pb-2.5 pt-1 sm:px-6 sm:pb-4">
       <div className="relative mx-auto w-full max-w-3xl">
         <div className="mb-1 flex justify-center">
           <button type="button" onClick={() => setIsExpanded((v) => !v)} title={isExpanded ? 'Zmniejsz pole promptu' : 'Powiększ pole promptu'} aria-label={isExpanded ? 'Zmniejsz pole promptu' : 'Powiększ pole promptu'} aria-expanded={isExpanded} className="flex h-5 w-10 items-center justify-center rounded-full border border-white/[0.08] bg-[#141417] text-zinc-400 transition-colors hover:border-[#3B82F6]/40 hover:text-blue-300 cursor-pointer">
@@ -235,7 +235,7 @@ export function ChatComposer({
             onKeyDown={handleKeyDown}
             placeholder={`Message ${botName}... (@ narzędzia, / skille)`}
             aria-label={`Message ${botName}`}
-            className={`nx-scroll block w-full resize-none bg-transparent px-3.5 pb-2 pt-3 text-[14px] leading-relaxed text-zinc-100 placeholder:text-zinc-500 outline-none ${isExpanded ? 'min-h-[280px] max-h-[55vh]' : 'min-h-[76px] max-h-[220px]'}`}
+            className={`nx-scroll block w-full resize-none bg-transparent px-3.5 pb-2 pt-3 text-base leading-relaxed text-zinc-100 placeholder:text-zinc-500 outline-none md:text-[14px] ${isExpanded ? 'min-h-[280px] max-h-[55dvh]' : 'min-h-[68px] md:min-h-[76px] max-h-[220px]'}`}
           />
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.08] px-2.5 py-2">
             <div className="flex shrink-0 items-center gap-1.5">
@@ -260,20 +260,22 @@ export function ChatComposer({
                     onOpenMotionStudio={() => { setPlusOpen(false); setMotionOpen(true); }}
                   />
                 )}
-                <button type="button" disabled={isStreaming} onClick={() => setPlusOpen((v) => !v)} title="Dodaj kontekst lub tryb" aria-label="Dodaj kontekst lub tryb" aria-expanded={plusOpen} className={`flex h-9 w-9 items-center justify-center rounded-full border transition-colors disabled:opacity-40 cursor-pointer ${plusOpen || hasModes ? 'border-[#3B82F6]/45 bg-[#3B82F6]/15 text-blue-300' : 'border-white/[0.08] bg-[#1B1B20] text-zinc-300 hover:border-white/[0.16] hover:text-white'}`}>
+                <button type="button" disabled={isStreaming} onClick={() => setPlusOpen((v) => !v)} title="Dodaj kontekst lub tryb" aria-label="Dodaj kontekst lub tryb" aria-expanded={plusOpen} className={`flex min-h-[40px] min-w-[40px] md:min-h-0 md:min-w-0 md:h-9 md:w-9 items-center justify-center rounded-full border transition-colors disabled:opacity-40 cursor-pointer ${plusOpen || hasModes ? 'border-[#3B82F6]/45 bg-[#3B82F6]/15 text-blue-300' : 'border-white/[0.08] bg-[#1B1B20] text-zinc-300 hover:border-white/[0.16] hover:text-white'}`}>
                   <Plus className={`h-4 w-4 transition-transform ${plusOpen ? 'rotate-45' : ''}`} />
                 </button>
               </div>
             </div>
             <div className="flex flex-wrap items-center justify-end gap-1.5">
-              <ModelSelector selectedModelId={selectedModelId} selectedEffort={selectedEffort} onSelectModel={onSelectModel} disabled={isStreaming} />
-              <button type="button" disabled={isStreaming || mic.transcribing} onClick={() => void mic.toggle()} title={mic.recording ? 'Zatrzymaj nagrywanie' : 'Dyktowanie głosowe (Whisper $0)'} aria-label="Dyktowanie głosowe" className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition-colors cursor-pointer disabled:opacity-40 ${mic.recording ? 'animate-pulse border-rose-500/60 bg-rose-500/20 text-rose-400' : 'border-white/[0.08] bg-[#1B1B20] text-zinc-300 hover:border-white/[0.16] hover:text-white'}`}>
+              <div className="hidden md:block">
+                <ModelSelector selectedModelId={selectedModelId} selectedEffort={selectedEffort} onSelectModel={onSelectModel} disabled={isStreaming} />
+              </div>
+              <button type="button" disabled={isStreaming || mic.transcribing} onClick={() => void mic.toggle()} title={mic.recording ? 'Zatrzymaj nagrywanie' : 'Dyktowanie głosowe (Whisper $0)'} aria-label="Dyktowanie głosowe" className={`flex min-h-[40px] min-w-[40px] md:min-h-0 md:min-w-0 md:h-9 md:w-9 shrink-0 items-center justify-center rounded-lg border transition-colors cursor-pointer disabled:opacity-40 ${mic.recording ? 'animate-pulse border-rose-500/60 bg-rose-500/20 text-rose-400' : 'border-white/[0.08] bg-[#1B1B20] text-zinc-300 hover:border-white/[0.16] hover:text-white'}`}>
                 {mic.transcribing ? <Loader2 className="h-4 w-4 animate-spin" /> : mic.recording ? <Square className="h-3.5 w-3.5 fill-current" /> : <Mic className="h-4 w-4" />}
               </button>
               {isStreaming && onStopGeneration ? (
-                <button type="button" onClick={onStopGeneration} title="Zatrzymaj generowanie" aria-label="Zatrzymaj generowanie" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/[0.12] bg-[#1B1B20] text-zinc-100 hover:border-rose-500/40 hover:bg-rose-500/15 hover:text-rose-400 cursor-pointer"><Square className="h-3.5 w-3.5 fill-current" /></button>
+                <button type="button" onClick={onStopGeneration} title="Zatrzymaj generowanie" aria-label="Zatrzymaj generowanie" className="flex min-h-[40px] min-w-[40px] md:min-h-0 md:min-w-0 md:h-9 md:w-9 shrink-0 items-center justify-center rounded-lg border border-white/[0.12] bg-[#1B1B20] text-zinc-100 hover:border-rose-500/40 hover:bg-rose-500/15 hover:text-rose-400 cursor-pointer"><Square className="h-3.5 w-3.5 fill-current" /></button>
               ) : (
-                <button type="submit" disabled={!canSend} aria-label="Send message" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#3B82F6] text-white transition-colors hover:bg-blue-500 disabled:opacity-35 cursor-pointer"><ArrowUp className="h-4 w-4 stroke-[2.2]" /></button>
+                <button type="submit" disabled={!canSend} aria-label="Send message" className="flex min-h-[40px] min-w-[40px] md:min-h-0 md:min-w-0 md:h-9 md:w-9 shrink-0 items-center justify-center rounded-lg bg-[#3B82F6] text-white transition-colors hover:bg-blue-500 disabled:opacity-35 cursor-pointer"><ArrowUp className="h-4 w-4 stroke-[2.2]" /></button>
               )}
             </div>
           </div>

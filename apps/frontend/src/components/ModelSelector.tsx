@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Globe, Loader2, Rocket, RotateCcw, Search, Sparkles } from 'lucide-react';
 import { useModelCatalog } from '../hooks/useModelCatalog';
 import { MODEL_CATEGORIES, type ModelProviderKey } from '../services/models';
@@ -50,6 +51,7 @@ export function ModelSelector({
   const [isOpen, setIsOpen] = useState(false);
   const [filters, setFilters] = useState<ModelFilterState>(DEFAULT_MODEL_FILTERS);
   const rootRef = useRef<HTMLDivElement>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const { groups: rawGroups, loading, loadedOnce, liveCount, providers, providerHealthMap, getModelHealth, refreshHealth, refreshModels } =
     useModelCatalog();
@@ -64,7 +66,13 @@ export function ModelSelector({
     void refreshModels();
     const raf = window.requestAnimationFrame(() => searchRef.current?.focus());
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setIsOpen(false); setFilters((p) => ({ ...p, query: '' })); } };
-    const onPointerDown = (e: MouseEvent) => { if (rootRef.current && !rootRef.current.contains(e.target as Node)) { setIsOpen(false); setFilters((p) => ({ ...p, query: '' })); } };
+    const onPointerDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (rootRef.current?.contains(target)) return;
+      if (sheetRef.current?.contains(target)) return;
+      setIsOpen(false);
+      setFilters((p) => ({ ...p, query: '' }));
+    };
     window.addEventListener('keydown', onKey); window.addEventListener('mousedown', onPointerDown);
     return () => { window.cancelAnimationFrame(raf); window.removeEventListener('keydown', onKey); window.removeEventListener('mousedown', onPointerDown); };
   }, [isOpen, refreshHealth, refreshModels]);
@@ -169,14 +177,15 @@ export function ModelSelector({
         ? `${liveCount}/${MODEL_CATEGORIES.length} live · fallback active`
         : 'Fallback catalog';
 
-  return (
-    <div ref={rootRef} className="relative shrink-0">
-      {isOpen && (
-        <div
-          role="dialog"
-          aria-label="Select AI model"
-          className="absolute bottom-full right-0 z-50 mb-2.5 flex w-[min(460px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-white/12 bg-[var(--nx-surface)] shadow-2xl shadow-black/55"
-        >
+  const dialogEl = isOpen ? (
+    <>
+      <div className="fixed inset-0 z-[90] bg-black/60 backdrop-blur-[2px] sm:hidden" onClick={() => setIsOpen(false)} aria-hidden="true" />
+      <div
+        ref={sheetRef}
+        role="dialog"
+        aria-label="Select AI model"
+        className="fixed inset-x-0 bottom-0 z-[95] flex max-h-[85dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-white/12 bg-[var(--nx-surface)] pb-[env(safe-area-inset-bottom)] shadow-2xl shadow-black/55 sm:absolute sm:inset-auto sm:bottom-full sm:right-0 sm:mb-2.5 sm:max-h-none sm:w-[min(460px,calc(100vw-2rem))] sm:rounded-2xl sm:pb-0"
+      >
           <div className="space-y-2 border-b border-white/[0.08] p-2.5">
             <div className="relative">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--nx-text-muted)]" />
@@ -187,7 +196,7 @@ export function ModelSelector({
                 onChange={(e) => setFilters((prev) => ({ ...prev, query: e.target.value }))}
                 placeholder="Search models..."
                 aria-label="Search models"
-                className="h-8 w-full rounded-lg border border-white/10 bg-[var(--nx-bg)] pl-8 pr-3 text-[12.5px] text-[var(--nx-text)] placeholder:text-[var(--nx-text-muted)] outline-none focus:border-cyan-500/60"
+                className="h-10 sm:h-8 w-full rounded-lg border border-white/10 bg-[var(--nx-bg)] pl-8 pr-3 text-base sm:text-[12.5px] text-[var(--nx-text)] placeholder:text-[var(--nx-text-muted)] outline-none focus:border-cyan-500/60"
               />
             </div>
 
@@ -275,8 +284,15 @@ export function ModelSelector({
               {loadedOnce ? statusText : 'Syncing…'}
             </span>
           </div>
-        </div>
-      )}
+      </div>
+    </>
+  ) : null;
+
+  const isSmall = typeof window !== 'undefined' && window.innerWidth < 640;
+
+  return (
+    <div ref={rootRef} className="relative shrink-0">
+      {isSmall && dialogEl ? createPortal(dialogEl, document.body) : dialogEl}
 
       <ModelSelectorTrigger
         activeGroup={activeGroup}

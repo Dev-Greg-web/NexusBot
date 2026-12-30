@@ -93,7 +93,7 @@ export function PersistentMissionCard({
       data-testid={`mission-card-${m.id}`}
       className="rounded-xl border border-white/[0.08] bg-[#141417] p-3.5 text-xs text-zinc-200"
     >
-      <div className="flex flex-wrap items-start justify-between gap-2">
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between sm:gap-2">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${meta.cls}`}>

@@ -124,7 +124,7 @@ export const ScheduledTasksPanel: React.FC = () => {
   const activeCount = schedules.filter((s) => s.enabled).length;
 
   return (
-    <div className="flex h-full w-full flex-col gap-5 overflow-auto bg-[#0A0A0C] p-6 text-zinc-100">
+    <div className="flex h-full w-full flex-col gap-4 overflow-auto bg-[#0A0A0C] p-3 text-zinc-100 sm:gap-5 sm:p-6">
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
         <PersistentMissionsSection />
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -154,7 +154,7 @@ export const ScheduledTasksPanel: React.FC = () => {
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               placeholder="Nazwa / prompt zadania (np. Poranny przegląd AI)..."
-              className="min-w-[220px] flex-1 rounded-xl border border-white/[0.08] bg-[#0A0A0C] px-3 py-2 text-xs text-zinc-100 outline-none focus:border-[#3B82F6]/60"
+              className="min-w-0 w-full flex-1 rounded-xl border border-white/[0.08] bg-[#0A0A0C] px-3 py-2 text-base sm:min-w-[220px] sm:text-xs text-zinc-100 outline-none focus:border-[#3B82F6]/60"
             />
             <button
               type="submit"
@@ -195,7 +195,7 @@ export const ScheduledTasksPanel: React.FC = () => {
               return (
                 <div
                   key={s.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/[0.08] bg-[#141417] px-4 py-3.5 text-xs transition hover:border-white/[0.16]"
+                  className="flex flex-col gap-3 rounded-2xl border border-white/[0.08] bg-[#141417] px-3.5 py-3.5 text-xs transition hover:border-white/[0.16] sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-4"
                 >
                   <div className="min-w-0 flex-1 space-y-1">
                     {isEditing ? (
@@ -224,7 +224,7 @@ export const ScheduledTasksPanel: React.FC = () => {
                   </div>
 
                   {!isEditing && (
-                    <div className="flex shrink-0 items-center gap-1.5">
+                    <div className="flex flex-wrap shrink-0 items-center gap-1.5">
                       <button
                         type="button"
                         disabled={isBusy}

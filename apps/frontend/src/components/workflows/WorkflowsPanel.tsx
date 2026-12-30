@@ -235,7 +235,7 @@ export const WorkflowsPanel: React.FC<{ onClose?: () => void; activeWorkspace?: 
       )}
       <div
         ref={canvasRef}
-        className={`relative flex-1 overflow-hidden ${panMode ? 'cursor-grab active:cursor-grabbing' : ''}`}
+        className={`relative flex-1 overflow-hidden touch-none ${panMode ? 'cursor-grab active:cursor-grabbing' : ''}`}
         style={{ backgroundImage: 'radial-gradient(rgba(255,255,255,0.08) 1px, transparent 1px)', backgroundSize: `${22 * zoom}px ${22 * zoom}px`, backgroundPosition: `${pan.x}px ${pan.y}px` }}
         onWheel={(e) => {
           if (e.ctrlKey || e.metaKey) { e.preventDefault(); const r = canvasRef.current?.getBoundingClientRect(); if (!r) return; const mx = e.clientX - r.left; const my = e.clientY - r.top; const nz = Math.min(2, Math.max(0.25, zoom * (e.deltaY < 0 ? 1.08 : 0.92))); setPan({ x: mx - ((mx - pan.x) / zoom) * nz, y: my - ((my - pan.y) / zoom) * nz }); setZoom(Number(nz.toFixed(2))); }

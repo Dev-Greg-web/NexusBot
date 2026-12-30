@@ -166,7 +166,7 @@ export const MediaVaultPanel: React.FC<{ initialTarget?: MediaNavTarget | null }
   };
 
   return (
-    <div className="flex h-full w-full flex-col gap-3.5 bg-[#0A0A0C] p-5 text-zinc-100">
+    <div className="flex h-full w-full flex-col gap-3 bg-[#0A0A0C] p-3 text-zinc-100 sm:gap-3.5 sm:p-5">
       {quota && (
         <div className="rounded-2xl border border-white/[0.08] bg-[#141417] p-3.5">
           <div className="mb-1.5 flex items-center justify-between text-xs">
@@ -188,22 +188,23 @@ export const MediaVaultPanel: React.FC<{ initialTarget?: MediaNavTarget | null }
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-[200px] flex-1 max-w-xs">
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+        <div className="relative min-w-0 w-full sm:min-w-[200px] sm:flex-1 sm:max-w-xs">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" />
           <input
             type="text" value={query} onChange={(e) => setQuery(e.target.value)}
             placeholder="Szukaj po nazwie pliku..."
-            className="h-8.5 w-full rounded-xl border border-white/[0.08] bg-[#141417] pl-8.5 pr-3 text-xs text-zinc-100 placeholder:text-zinc-500 outline-none focus:border-[#3B82F6]/60"
+            className="h-10 sm:h-8.5 w-full rounded-xl border border-white/[0.08] bg-[#141417] pl-8.5 pr-3 text-base sm:text-xs text-zinc-100 placeholder:text-zinc-500 outline-none focus:border-[#3B82F6]/60"
           />
         </div>
-        <div className="flex flex-wrap items-center gap-1">
+        <div className="no-scrollbar flex flex-nowrap items-center gap-1 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible">
           {FILTERS.map((f) => (
-            <button key={f.id} type="button" onClick={() => setFilter(f.id)} className={`rounded-lg px-2.5 py-1 text-[11px] font-medium transition cursor-pointer ${filter === f.id ? 'bg-[#3B82F6] text-white' : 'border border-white/[0.08] bg-[#141417] text-zinc-300 hover:bg-[#1B1B20]'}`}>
+            <button key={f.id} type="button" onClick={() => setFilter(f.id)} className={`shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1.5 sm:py-1 text-[11px] font-medium transition cursor-pointer ${filter === f.id ? 'bg-[#3B82F6] text-white' : 'border border-white/[0.08] bg-[#141417] text-zinc-300 hover:bg-[#1B1B20]'}`}>
               {f.label}
             </button>
           ))}
         </div>
+        <div className="flex flex-wrap items-center gap-2">
         <select value={sort} onChange={(e) => setSort(e.target.value as MediaSortMode)} aria-label="Sortuj" className="h-8.5 rounded-xl border border-white/[0.08] bg-[#141417] px-2.5 text-xs text-zinc-200 outline-none focus:border-[#3B82F6]/60">
           <option value="newest">Najnowsze</option>
           <option value="largest">Największe</option>
@@ -218,6 +219,7 @@ export const MediaVaultPanel: React.FC<{ initialTarget?: MediaNavTarget | null }
             <Sparkles className="h-3.5 w-3.5" /> Wyczyść duplikaty ({duplicateIds.size})
           </button>
         )}
+        </div>
       </div>
 
       {motion.job && <MotionStudioProgressBar job={motion.job} onCancel={motion.cancelJob} onDismiss={motion.dismissJob} />}

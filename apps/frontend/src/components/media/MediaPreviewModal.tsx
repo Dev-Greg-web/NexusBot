@@ -141,12 +141,12 @@ export const MediaPreviewModal: React.FC<MediaPreviewModalProps> = ({ asset, onC
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 backdrop-blur-sm sm:items-center sm:p-4" onClick={onClose}>
       <div
-        className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#141417] text-zinc-100 shadow-2xl"
+        className="flex max-h-[95dvh] w-full max-w-[100vw] flex-col overflow-hidden rounded-t-2xl border border-white/10 bg-[#141417] text-zinc-100 shadow-2xl sm:max-h-[90dvh] sm:max-w-4xl sm:rounded-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
           <div className="min-w-0">
             <h3 className="truncate text-sm font-semibold">{asset.filename}</h3>
             <p className="text-xs text-zinc-400">

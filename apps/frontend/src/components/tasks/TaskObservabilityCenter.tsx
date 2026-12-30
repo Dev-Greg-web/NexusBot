@@ -127,7 +127,7 @@ export function TaskObservabilityCenter({ initialTaskId, onClose, embedded = fal
   }, [embedded, onClose]);
 
   const innerContent = (
-    <section role={embedded ? 'region' : 'dialog'} aria-modal={embedded ? undefined : 'true'} aria-label="Task Observability Center" className={embedded ? 'flex h-full min-h-0 w-full flex-col overflow-hidden bg-[#0A0A0C]' : 'flex min-h-0 w-full max-w-[1440px] flex-col overflow-hidden rounded-2xl border border-white/[0.1] bg-[#0A0A0C] shadow-2xl shadow-black/60'}>
+    <section role={embedded ? 'region' : 'dialog'} aria-modal={embedded ? undefined : 'true'} aria-label="Task Observability Center" className={embedded ? 'flex h-full min-h-0 w-full flex-col overflow-hidden bg-[#0A0A0C]' : 'flex min-h-0 w-full max-w-[1440px] flex-col overflow-hidden rounded-none border border-white/[0.1] bg-[#0A0A0C] shadow-2xl shadow-black/60 sm:rounded-2xl'}>
       <header className="flex shrink-0 items-center justify-between border-b border-white/[0.08] bg-[#0D0D11] px-4 py-3.5 sm:px-5"><div className="flex items-center gap-2.5"><div className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#3B82F6]/30 bg-[#3B82F6]/10 text-[#3B82F6]"><Activity className="h-4 w-4" /></div><div><h2 className="text-[14px] font-semibold text-zinc-100">Task Observability Center</h2><p className="text-[10.5px] text-zinc-400">Rzeczywisty przebieg, providery, narzędzia i wyniki</p></div></div><div className="flex items-center gap-2"><button type="button" onClick={() => { void refreshList(); if (selectedId) void refreshDetail(selectedId); }} aria-label="Odśwież" className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/[0.08] bg-[#141417] text-zinc-300 hover:bg-[#1B1B20] cursor-pointer"><RotateCw className="h-3.5 w-3.5" /></button>{!embedded && onClose && <button type="button" onClick={onClose} aria-label="Zamknij centrum zadań" className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.1] bg-[#1B1B20] px-2.5 text-[12px] font-medium text-zinc-200 transition-colors hover:border-white/[0.2] hover:bg-white/[0.1] hover:text-white cursor-pointer"><X className="h-3.5 w-3.5" /><span>Zamknij</span></button>}</div></header>
       <div className="flex min-h-0 flex-1">
         <aside className={`${selectedId ? 'hidden lg:flex' : 'flex'} w-full shrink-0 flex-col border-r border-white/[0.08] bg-[#0F0F13] lg:w-[330px]`}>
@@ -147,5 +147,5 @@ export function TaskObservabilityCenter({ initialTaskId, onClose, embedded = fal
   );
 
   if (embedded) return innerContent;
-  return <div className="fixed inset-4 z-[80] flex items-stretch justify-center bg-black/60 p-1 backdrop-blur-[2px]" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && onClose) onClose(); }}>{innerContent}</div>;
+  return <div className="fixed inset-0 z-[80] flex items-stretch justify-center bg-black/60 p-0 backdrop-blur-[2px] sm:inset-4 sm:p-1" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && onClose) onClose(); }}>{innerContent}</div>;
 }

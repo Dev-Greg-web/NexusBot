@@ -67,9 +67,9 @@ export const WorkflowsTopBar: React.FC<WorkflowsTopBarProps> = ({
   }, [moreOpen, templatesOpen, onToggleTemplates]);
 
   return (
-    <div className="z-30 flex items-center justify-between gap-3 border-b border-white/[0.07] bg-[#0D0D10]/95 px-3.5 py-2 text-xs backdrop-blur">
+    <div className="no-scrollbar z-30 flex items-center justify-start gap-2 overflow-x-auto border-b border-white/[0.07] bg-[#0D0D10]/95 px-2.5 py-2 text-xs backdrop-blur sm:gap-3 sm:px-3.5 md:justify-between md:overflow-visible">
       {/* Left island */}
-      <div className="flex min-w-0 items-center gap-1.5 rounded-xl border border-white/[0.07] bg-[#131317] px-1.5 py-1">
+      <div className="flex shrink-0 items-center gap-1.5 rounded-xl border border-white/[0.07] bg-[#131317] px-1.5 py-1 whitespace-nowrap">
         {onClose && (
           <button type="button" onClick={onClose} title="Wróć" className="inline-flex h-7 items-center gap-1 rounded-lg px-2 text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-100 cursor-pointer">
             <ArrowLeft className="h-3.5 w-3.5" />
@@ -134,7 +134,7 @@ export const WorkflowsTopBar: React.FC<WorkflowsTopBarProps> = ({
       </div>
 
       {/* Right island */}
-      <div className="flex items-center gap-1.5 rounded-xl border border-white/[0.07] bg-[#131317] px-1.5 py-1">
+      <div className="flex shrink-0 items-center gap-1.5 rounded-xl border border-white/[0.07] bg-[#131317] px-1.5 py-1 whitespace-nowrap">
         <button type="button" onClick={onUndo} disabled={!canUndo} title="Cofnij (Ctrl+Z)" className="rounded-lg p-1.5 text-zinc-400 hover:bg-white/[0.07] hover:text-zinc-100 disabled:opacity-30 cursor-pointer">
           <Undo2 className="h-3.5 w-3.5" />
         </button>
