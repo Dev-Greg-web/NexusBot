@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  CalendarClock, Check, ClipboardList, Folder, Layout, ListChecks,
+  CalendarClock, Check, Clapperboard, ClipboardList, Folder, Layout, ListChecks,
   Microscope, Paperclip, ShieldCheck, Sliders, Sparkles, Users,
 } from 'lucide-react';
 import type { Bot } from '../../types/bot';
@@ -29,6 +29,7 @@ interface PlusMenuProps {
   onSelectSecondBot: (bot: { id: string; name: string } | null) => void;
   onScheduleTask: () => void;
   onOpenArtifactGenerator?: () => void;
+  onOpenMotionStudio?: () => void;
 }
 
 const TONES: ResponseTone[] = ['default', 'ultra-short', 'beginner', 'senior', 'critic'];
@@ -199,6 +200,12 @@ export function PlusMenu(p: PlusMenuProps) {
         <button type="button" role="menuitem" onClick={p.onOpenArtifactGenerator} className={rowCls()}>
           <Sparkles className="h-3.5 w-3.5 shrink-0 text-blue-400" />
           <span className="truncate">Generuj artefakt</span>
+        </button>
+      )}
+      {p.onOpenMotionStudio && (
+        <button type="button" role="menuitem" onClick={p.onOpenMotionStudio} className={rowCls()}>
+          <Clapperboard className="h-3.5 w-3.5 shrink-0 text-cyan-400" />
+          <span className="truncate">Motion Studio</span>
         </button>
       )}
     </div>

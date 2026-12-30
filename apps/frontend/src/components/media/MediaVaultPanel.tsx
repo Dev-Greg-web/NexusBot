@@ -1,17 +1,21 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, FolderOpen, Search, Sparkles, Trash2 } from 'lucide-react';
+import { AlertTriangle, Clapperboard, FolderOpen, Search, Sparkles, Trash2 } from 'lucide-react';
 import {
   deleteMediaBatch, formatBytes, getMediaAssetById, getMediaQuota,
   listMediaAssets, setMediaPinned, type MediaAsset, type MediaSortMode, type StorageQuotaSnapshot,
 } from '../../utils/mediaVaultApi.ts';
 import { MediaPreviewModal } from './MediaPreviewModal.tsx';
 import { MediaVaultCard } from './MediaVaultCard.tsx';
+import { MotionStudioModal } from '../motion/MotionStudioModal.tsx';
+import { MotionStudioProgressBar } from '../motion/MotionStudioProgressBar.tsx';
+import { useMotionStudioJob } from '../../hooks/useMotionStudioJob.ts';
 import type { MediaNavTarget } from '../../hooks/useCrossViewNavigation.ts';
 
-type VaultFilter = 'all' | 'pdf' | 'docx' | 'xlsx' | 'pptx' | 'html' | 'pinned' | 'today' | 'week';
+type VaultFilter = 'all' | 'video' | 'pdf' | 'docx' | 'xlsx' | 'pptx' | 'html' | 'pinned' | 'today' | 'week';
 
 const FILTERS: Array<{ id: VaultFilter; label: string }> = [
   { id: 'all', label: 'Wszystkie' },
+  { id: 'video', label: 'Wideo' },
   { id: 'pdf', label: 'PDF' },
   { id: 'docx', label: 'DOCX' },
   { id: 'xlsx', label: 'XLSX' },
@@ -55,11 +59,13 @@ export const MediaVaultPanel: React.FC<{ initialTarget?: MediaNavTarget | null }
   const [previewAsset, setPreviewAsset] = useState<MediaAsset | null>(null);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [motionOpen, setMotionOpen] = useState(false);
 
   const refresh = useCallback(async () => {
     const [nextAssets, nextQuota] = await Promise.all([listMediaAssets({ sort }), getMediaQuota()]);
     setAssets(nextAssets); setQuota(nextQuota);
   }, [sort]);
+  const motion = useMotionStudioJob({ onComplete: () => { void refresh(); } });
 
   useEffect(() => { refresh().catch(() => {}); }, [refresh]);
 
@@ -96,6 +102,7 @@ export const MediaVaultPanel: React.FC<{ initialTarget?: MediaNavTarget | null }
     const weekMs = startOfDayMs(-6);
     return assets.filter((a) => {
       const ext = a.filename.split('.').pop()?.toLowerCase() ?? '';
+      if (filter === 'video' && a.kind !== 'video' && ext !== 'mp4' && ext !== 'webm' && ext !== 'mov') return false;
       if (filter === 'pdf' && ext !== 'pdf') return false;
       if (filter === 'docx' && ext !== 'docx' && ext !== 'doc') return false;
       if (filter === 'xlsx' && ext !== 'xlsx' && ext !== 'xls' && ext !== 'csv') return false;
@@ -203,12 +210,18 @@ export const MediaVaultPanel: React.FC<{ initialTarget?: MediaNavTarget | null }
           <option value="oldest">Najstarsze</option>
           <option value="unused">Nieużywane</option>
         </select>
+        <button type="button" onClick={() => setMotionOpen(true)} className="inline-flex h-8.5 items-center gap-1.5 rounded-xl border border-cyan-500/35 bg-cyan-500/15 px-3 text-[11px] font-semibold text-cyan-200 hover:bg-cyan-500/25 cursor-pointer">
+          <Clapperboard className="h-3.5 w-3.5" /> Motion Studio
+        </button>
         {duplicateIds.size > 0 && (
           <button type="button" disabled={busy} onClick={() => void handleCleanDuplicates()} className="inline-flex h-8.5 items-center gap-1.5 rounded-xl border border-amber-500/35 bg-amber-500/15 px-3 text-[11px] font-medium text-amber-200 hover:bg-amber-500/25 cursor-pointer">
             <Sparkles className="h-3.5 w-3.5" /> Wyczyść duplikaty ({duplicateIds.size})
           </button>
         )}
       </div>
+
+      {motion.job && <MotionStudioProgressBar job={motion.job} onCancel={motion.cancelJob} onDismiss={motion.dismissJob} />}
+      {motionOpen && <MotionStudioModal onClose={() => setMotionOpen(false)} onSubmit={motion.startJob} />}
 
       <div className="nx-scroll flex-1 space-y-4 overflow-auto pr-1">
         {grouped.length === 0 ? (

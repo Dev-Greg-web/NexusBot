@@ -24,3 +24,7 @@ tmp/
 /vite
 *.zip
 
+# Local video references & generated Remotion scenes (not for Git)
+video_references/
+reels-templates/src/generated/
+

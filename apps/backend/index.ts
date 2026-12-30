@@ -8,13 +8,7 @@ import { getSchemaVersion } from '../../shared/database/db/migrations.ts';
 import { migrateDeprecatedModels } from '../../shared/database/db/migrateDeprecatedModels.ts';
 import { SqliteUsageRepository } from '../../shared/database/repositories/sqliteUsageRepo.ts';
 import { createObjectStorage } from '../../shared/storage/objectStorage.ts';
-import {
-  applyCloudCors,
-  authorizeCloudRequest,
-  issueCloudSession,
-  revokeCloudSession,
-  verifyCloudAdminPassword,
-} from '../../shared/security/cloudAuth.ts';
+import { applyCloudCors, authorizeCloudRequest, issueCloudSession, revokeCloudSession, verifyCloudAdminPassword } from '../../shared/security/cloudAuth.ts';
 import { getOrCreateCompanionToken } from '../../shared/security/companionAuth.ts';
 import { authorizeReadRequest, authorizeStateChangingRequest, issueLocalSession, revokeLocalSession } from '../../shared/security/sessionAuth.ts';
 import { ensureStarterBots } from '../../modules/agents/starterBots.ts';
@@ -36,6 +30,7 @@ import { handleLearningRoutes } from '../../modules/learning/learningRoutes.ts';
 import { handlePersistentMissionRoutes } from '../../modules/missions/persistentMissionRoutes.ts';
 import { handleMediaGenRoutes } from '../../modules/media/generation/mediaGenRoutes.ts';
 import { handleMediaVaultRoutes } from '../../modules/media/vault/mediaVaultRoutes.ts';
+import { handleMotionStudioRoutes } from '../../modules/motion-studio/motionStudioRoutes.ts';
 import { handleLiveRoutes } from '../../modules/nexus-live/liveRoutes.ts';
 import { handleWorkflowRoutes } from '../../modules/workflows/workflowRoutes.ts';
 import { handleWorkflowScheduleRoutes } from '../../modules/workflows/workflowScheduleRoutes.ts';
@@ -139,11 +134,7 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise
 
   if (method === 'GET' && path === '/api/health') {
     if (cfg.isCloud) {
-      sendJson(res, 200, {
-        ok: true, service: 'nexus-cloud', mode: 'cloud',
-        uptimeSec: Math.floor(process.uptime()), timestamp: new Date().toISOString(),
-        worker: { running: isTaskWorkerRunning() }, scheduler: { running: isSchedulerRunning() },
-      });
+      sendJson(res, 200, { ok: true, service: 'nexus-cloud', mode: 'cloud', uptimeSec: Math.floor(process.uptime()), timestamp: new Date().toISOString(), worker: { running: isTaskWorkerRunning() }, scheduler: { running: isSchedulerRunning() } });
       return;
     }
     const db = getDatabase();
@@ -219,7 +210,6 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise
     return;
   }
   if (method === 'POST' && path === '/api/chat') { await handleChat(req, res, await readJsonBody(req)); return; }
-
   if (await handleOrchestrationRoutes(method, path, req, res, readJsonBody, sendJson, url.searchParams)) return;
   if (await handleMemoryRoutes(method, path, req, res, readJsonBody, sendJson)) return;
   if (await handleMediaVaultRoutes(method, path, req, res, readJsonBody, sendJson, url.searchParams)) return;
@@ -236,6 +226,7 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise
   if (await handleWorkspaceRoutes(method, path, req, res, readJsonBody, sendJson)) return;
   if (await handleProactivePulseRoutes(method, path, req, res, readJsonBody, sendJson)) return;
   if (await handleMediaGenRoutes(method, path, req, res, readJsonBody, sendJson)) return;
+  if (await handleMotionStudioRoutes(method, path, req, res, readJsonBody, sendJson, url.searchParams)) return;
   if (await handleDevSupervisorRoutes(method, path, req, res, readJsonBody, sendJson)) return;
   if (await handleDurableRoutes(method, path, req, res, readJsonBody, sendJson, url.searchParams)) return;
   if (await handleTaskRoutes(method, path, req, res, readJsonBody, sendJson, url.searchParams)) return;

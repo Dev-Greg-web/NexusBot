@@ -15,6 +15,9 @@ import { buildComposerContextPrefix } from './composerPromptBuilder';
 import { PinnedArtifactsBar } from './PinnedArtifactsBar';
 import { PlusMenu } from './PlusMenu';
 import { ArtifactGeneratorModal } from './ArtifactGeneratorModal';
+import { MotionStudioModal } from '../motion/MotionStudioModal';
+import { MotionStudioProgressBar } from '../motion/MotionStudioProgressBar';
+import { useMotionStudioJob } from '../../hooks/useMotionStudioJob';
 import { ScheduleTaskPopover } from './ScheduleTaskPopover';
 import { useWhisperDictation } from './useWhisperDictation';
 
@@ -76,7 +79,9 @@ export function ChatComposer({
   const [secondBot, setSecondBot] = useState<{ id: string; name: string } | null>(null);
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [artifactOpen, setArtifactOpen] = useState(false);
+  const [motionOpen, setMotionOpen] = useState(false);
   const [bgArtifactStatus, setBgArtifactStatus] = useState<{ detail: string } | null>(null);
+  const motion = useMotionStudioJob();
   const [notice, setNotice] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -194,6 +199,8 @@ export function ChatComposer({
             <span className="truncate">{bgArtifactStatus.detail}</span>
           </div>
         )}
+        {motion.job && <MotionStudioProgressBar job={motion.job} onCancel={motion.cancelJob} onDismiss={motion.dismissJob} />}
+        {motionOpen && <MotionStudioModal initialPrompt={draft} onClose={() => setMotionOpen(false)} onSubmit={motion.startJob} />}
         {artifactOpen && (
           <ArtifactGeneratorModal
             initialTopic={draft}
@@ -250,6 +257,7 @@ export function ChatComposer({
                     onSelectSecondBot={setSecondBot}
                     onScheduleTask={() => { setPlusOpen(false); setScheduleOpen(true); }}
                     onOpenArtifactGenerator={() => { setPlusOpen(false); setArtifactOpen(true); }}
+                    onOpenMotionStudio={() => { setPlusOpen(false); setMotionOpen(true); }}
                   />
                 )}
                 <button type="button" disabled={isStreaming} onClick={() => setPlusOpen((v) => !v)} title="Dodaj kontekst lub tryb" aria-label="Dodaj kontekst lub tryb" aria-expanded={plusOpen} className={`flex h-9 w-9 items-center justify-center rounded-full border transition-colors disabled:opacity-40 cursor-pointer ${plusOpen || hasModes ? 'border-[#3B82F6]/45 bg-[#3B82F6]/15 text-blue-300' : 'border-white/[0.08] bg-[#1B1B20] text-zinc-300 hover:border-white/[0.16] hover:text-white'}`}>
