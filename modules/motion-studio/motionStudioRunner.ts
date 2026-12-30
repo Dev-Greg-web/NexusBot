@@ -7,36 +7,28 @@ import { killSwitch } from '../../shared/security/killSwitch.ts';
 import { probeMediaFile } from '../media/video/mediaProbe.ts';
 import { createDefaultStorageAdapter, getMediaSubdir, sanitizeFilename } from '../media/vault/mediaStorageAdapter.ts';
 import { MediaVaultRepository } from '../media/vault/mediaVaultRepo.ts';
-import {
-  auditMotionFramesWithVision,
-  fixMotionSceneCompileWithAi,
-  fixMotionSceneVisionWithAi,
-  generateMotionSceneWithAi,
-  validateSceneCodeSafety,
-} from './motionModelClient.ts';
+import { directCinematicSceneIr } from './motionDirector.ts';
 import {
   cleanupJobWorkspace,
   compileAndBundleScene,
-  prepareJobWorkspace,
+  prepareCinematicWorkspace,
   renderFinalMp4,
   renderPreviewFrames,
-  updateSceneCode,
 } from './motionRemotionBridge.ts';
 import { buildDefaultSfxCues, muxVideoWithSfx, renderSfxTrackWav } from './motionSfxSynth.ts';
 import {
   DEFAULT_MOTION_EFFORT,
   DEFAULT_MOTION_MODEL,
+  DEFAULT_MOTION_PROFILE,
   resolveMotionDimensions,
   type MotionGenerateRequest,
   type MotionGenerateResult,
   type MotionJobProgressEvent,
-  type MotionPreviewFrame,
+  type MotionQualityProfile,
   type MotionRunnerDeps,
   type MotionSavedAsset,
   type MotionWorkspaceHandle,
 } from './motionTypes.ts';
-
-const MAX_COMPILE_REPAIRS = 2;
 
 function toSlug(title: string): string {
   return sanitizeFilename(title.replace(/\s+/g, '_').replace(/\.mp4$/i, '')).slice(0, 64) || 'motion_reel';
@@ -49,6 +41,9 @@ async function defaultSaveToVault(input: {
   mp4Path: string;
   thumbnailPath?: string;
   modelId: string;
+  effort?: string;
+  stylePreset?: string;
+  profile?: MotionQualityProfile;
 }): Promise<MotionSavedAsset> {
   const storage = createDefaultStorageAdapter();
   const filename = `${toSlug(input.title)}_${input.jobId.slice(-6)}.mp4`;
@@ -63,25 +58,18 @@ async function defaultSaveToVault(input: {
     await storage.put(thumbRel, thumbBuf, 'image/png');
   }
 
-  const asset = new MediaVaultRepository(getDatabase()).create({
-    kind: 'video',
-    filename,
-    mimeType: 'video/mp4',
-    sizeBytes: mp4Buf.byteLength,
-    relativePath,
-    thumbnailPath: thumbRel,
-    storageProvider: storage.provider,
-    prompt: input.prompt,
-    provider: `motion-studio:${input.modelId}`,
-  });
+  const metaParts = [input.modelId];
+  if (input.stylePreset) metaParts.push(input.stylePreset);
+  if (input.profile) metaParts.push(input.profile === 'preview_540p' ? '540p' : '1080p');
+  if (input.effort) metaParts.push(input.effort);
 
+  const asset = new MediaVaultRepository(getDatabase()).create({
+    kind: 'video', filename, mimeType: 'video/mp4', sizeBytes: mp4Buf.byteLength,
+    relativePath, thumbnailPath: thumbRel, storageProvider: storage.provider,
+    prompt: input.prompt, provider: `motion-studio:${metaParts.join(' · ')}`,
+  });
   const resolvedPath = storage.resolveSafePath ? storage.resolveSafePath(relativePath) : input.mp4Path;
-  return {
-    id: asset.id,
-    filePath: resolvedPath,
-    previewUrl: `/api/media/${asset.id}/preview`,
-    downloadUrl: `/api/media/${asset.id}/download`,
-  };
+  return { id: asset.id, filePath: resolvedPath, previewUrl: `/api/media/${asset.id}/preview`, downloadUrl: `/api/media/${asset.id}/download` };
 }
 
 export async function runMotionStudioJob(
@@ -91,6 +79,7 @@ export async function runMotionStudioJob(
     signal?: AbortSignal;
     onStage?: (ev: MotionJobProgressEvent) => void;
     deps?: MotionRunnerDeps;
+    keepFramesDir?: string;
   } = {},
 ): Promise<MotionGenerateResult> {
   const deps = opts.deps ?? {};
@@ -104,28 +93,18 @@ export async function runMotionStudioJob(
   }
 
   const jobId = opts.jobId ?? `ms_${randomUUID().slice(0, 10)}`;
-  const maxVision = Math.max(1, Math.min(3, req.maxVisionIterations ?? 3));
+  const profile = req.profile ?? DEFAULT_MOTION_PROFILE;
   const effort = req.effort ?? DEFAULT_MOTION_EFFORT;
   const targetModel = req.modelId ?? DEFAULT_MOTION_MODEL;
-  const dims = resolveMotionDimensions(req.aspectRatio);
+  const dims = resolveMotionDimensions(req.aspectRatio, profile);
+  const maxVision = 1;
 
-  const emit = (stage: MotionJobProgressEvent['stage'], detail: string, visionIteration: number, extra?: Partial<MotionJobProgressEvent>) => {
-    opts.onStage?.({
-      stage,
-      detail,
-      visionIteration,
-      maxVisionIterations: maxVision,
-      modelId: targetModel,
-      ...extra,
-    });
+  const emit = (stage: MotionJobProgressEvent['stage'], detail: string, extra?: Partial<MotionJobProgressEvent>) => {
+    opts.onStage?.({ stage, detail, visionIteration: 0, maxVisionIterations: maxVision, modelId: targetModel, ...extra });
   };
 
-  const genScene = deps.generateScene ?? generateMotionSceneWithAi;
-  const fixCompile = deps.fixSceneCompile ?? fixMotionSceneCompileWithAi;
-  const auditFrames = deps.auditFrames ?? auditMotionFramesWithVision;
-  const fixVision = deps.fixSceneVision ?? fixMotionSceneVisionWithAi;
-  const prepWs = deps.prepareWorkspace ?? prepareJobWorkspace;
-  const writeScene = deps.updateSceneCode ?? updateSceneCode;
+  const directIr = deps.directSceneIr ?? directCinematicSceneIr;
+  const prepWs = deps.prepareCinematicWorkspace ?? prepareCinematicWorkspace;
   const compileWs = deps.compileAndBundle ?? compileAndBundleScene;
   const renderFrames = deps.renderPreviewFrames ?? renderPreviewFrames;
   const renderMp4 = deps.renderFinalMp4 ?? renderFinalMp4;
@@ -137,86 +116,43 @@ export async function runMotionStudioJob(
 
   let ws: MotionWorkspaceHandle | null = null;
   let compileAttempts = 0;
-  let visionIterations = 0;
 
   try {
     killSwitch.assertAuthorized();
     if (opts.signal?.aborted) return { ok: false, error: 'Zadanie zostało anulowane.' };
 
-    emit('writing_scene', `Piszę scenę z ${targetModel} (${effort})…`, 0);
-    let scene = await genScene(req, opts.signal);
-    const activeModel = scene.modelId || targetModel;
+    emit('planning_storyboard', `AI Director: tworzę Cinematic Scene IR (${profile === 'preview_540p' ? '540p' : '1080p'}) z ${targetModel}…`);
+    const directed = await directIr({ ...req, profile }, opts.signal);
+    const { ir } = directed;
+    const activeModel = directed.modelId || targetModel;
+    const stylePreset = ir.style.preset;
 
-    const initialSafety = validateSceneCodeSafety(scene.code);
-    if (!initialSafety.ok) {
-      compileAttempts += 1;
-      emit('compiling', 'Naprawiam niedozwolone importy lub brak eksportu MotionScene…', 0, { compileAttempt: compileAttempts, modelId: activeModel });
-      scene = await fixCompile(scene.code, initialSafety.error, req, opts.signal);
-      const retrySafety = validateSceneCodeSafety(scene.code);
-      if (!retrySafety.ok) {
-        return { ok: false, error: retrySafety.error };
-      }
+    emit('writing_scene', `Scene IR gotowy: ${ir.scenes.length} scen · styl ${stylePreset} · model ${activeModel}`, { modelId: activeModel });
+    ws = prepWs(jobId, ir, { ...req, profile });
+
+    killSwitch.assertAuthorized();
+    if (opts.signal?.aborted) return { ok: false, error: 'Zadanie zostało anulowane.' };
+
+    compileAttempts = 1;
+    emit('compiling', 'Pakuję komponenty Remotion (MapLibre 3D + Motion Blur)…', { compileAttempt: compileAttempts, modelId: activeModel });
+    const compileRes = await compileWs(ws, opts.signal);
+    if (!compileRes.ok) {
+      return { ok: false, error: `Kompilacja Cinematic Scene IR nie powiodła się: ${(compileRes.error ?? '').slice(0, 600)}` };
     }
 
-    ws = prepWs(jobId, scene.code, req);
-    let lastFrames: MotionPreviewFrame[] = [];
-
-    for (let iter = 1; iter <= maxVision; iter++) {
-      visionIterations = iter;
-      let compiled = false;
-      let lastCompileError = '';
-
-      for (let c = 0; c <= MAX_COMPILE_REPAIRS; c++) {
-        killSwitch.assertAuthorized();
-        if (opts.signal?.aborted) return { ok: false, error: 'Zadanie zostało anulowane.' };
-
-        compileAttempts += 1;
-        emit('compiling', c === 0 ? 'Kompiluję i pakuję scenę Remotion…' : `Poprawiam błędy kompilacji (próba ${c + 1})…`, iter, {
-          compileAttempt: compileAttempts,
-          modelId: scene.modelId || activeModel,
-        });
-
-        writeScene(ws, scene.code);
-        const compileRes = await compileWs(ws, opts.signal);
-        if (compileRes.ok) {
-          compiled = true;
-          break;
-        }
-        lastCompileError = compileRes.error ?? 'Nieznany błąd kompilacji Remotion.';
-        if (c < MAX_COMPILE_REPAIRS) {
-          scene = await fixCompile(scene.code, lastCompileError, req, opts.signal);
-          const safety = validateSceneCodeSafety(scene.code);
-          if (!safety.ok) {
-            lastCompileError = safety.error;
-          }
-        }
+    emit('rendering_frames', 'Renderuję 6 klatek podglądu PNG do weryfikacji i miniatury…', { modelId: activeModel });
+    const frames = await renderFrames(ws, opts.signal);
+    if (opts.keepFramesDir && frames.length > 0) {
+      fs.mkdirSync(opts.keepFramesDir, { recursive: true });
+      for (const f of frames) {
+        fs.copyFileSync(f.path, path.join(opts.keepFramesDir, path.basename(f.path)));
       }
-
-      if (!compiled) {
-        return { ok: false, error: `Kompilacja sceny nie powiodła się: ${lastCompileError.slice(0, 600)}` };
-      }
-
-      emit('rendering_frames', 'Renderuję 6 klatek podglądu PNG…', iter, { modelId: scene.modelId || activeModel });
-      lastFrames = await renderFrames(ws, opts.signal);
-
-      emit('vision_audit', `Sprawdzam obraz (Vision ${iter}/${maxVision})…`, iter, { modelId: scene.modelId || activeModel });
-      const audit = await auditFrames(lastFrames, req, opts.signal);
-      if (audit.approved || iter >= maxVision) {
-        break;
-      }
-
-      const reason = audit.issues.slice(0, 2).join('; ') || `ocena ${audit.score}/10`;
-      emit('fixing_scene', `Poprawiam scenę po Vision (${reason})…`, iter, { modelId: scene.modelId || activeModel });
-      scene = await fixVision(scene.code, audit, req, opts.signal);
     }
 
     killSwitch.assertAuthorized();
     if (opts.signal?.aborted) return { ok: false, error: 'Zadanie zostało anulowane.' };
 
-    emit('rendering_mp4', req.enableSfx ? 'Finalny render MP4 (H.264) z SFX…' : 'Finalny render MP4 (H.264)…', visionIterations, {
-      modelId: scene.modelId || activeModel,
-    });
-
+    emit('rendering_mp4', req.enableSfx ? `Finalny render MP4 (${dims.width}×${dims.height}) z SFX…` : `Finalny render MP4 (${dims.width}×${dims.height})…`, { modelId: activeModel });
     const rawMp4Path = path.join(ws.outputDir, 'raw_motion.mp4');
     const mp4Res = await renderMp4(ws, rawMp4Path, opts.signal);
     if (!mp4Res.ok) {
@@ -226,7 +162,7 @@ export async function runMotionStudioJob(
     let finalMp4Path = rawMp4Path;
     let sfxCount = 0;
     if (req.enableSfx) {
-      const cues = scene.sfx.length > 0 ? scene.sfx : buildDefaultSfxCues(req.durationSec);
+      const cues = ir.sfx.length > 0 ? ir.sfx : buildDefaultSfxCues(req.durationSec);
       const wavPath = path.join(ws.outputDir, 'sfx_track.wav');
       const wavInfo = await synthWav(cues, req.durationSec, wavPath);
       sfxCount = wavInfo.cueCount;
@@ -247,41 +183,24 @@ export async function runMotionStudioJob(
       return { ok: false, error: 'Weryfikacja mediaProbe wykryła brak ścieżki audio SFX w finalnym MP4.' };
     }
     if (probeResult.width !== dims.width || probeResult.height !== dims.height) {
-      return {
-        ok: false,
-        error: `Nieoczekiwana rozdzielczość: ${probeResult.width}x${probeResult.height} (oczekiwano ${dims.width}x${dims.height}).`,
-      };
+      return { ok: false, error: `Nieoczekiwana rozdzielczość: ${probeResult.width}x${probeResult.height} (oczekiwano ${dims.width}x${dims.height}).` };
     }
 
-    const middleFrame = lastFrames[Math.floor(lastFrames.length / 2)]?.path;
+    const middleFrame = frames[Math.floor(frames.length / 2)]?.path;
     const saved = await saveVault({
-      jobId,
-      title: scene.title,
-      prompt: req.prompt,
-      mp4Path: finalMp4Path,
-      thumbnailPath: middleFrame,
-      modelId: scene.modelId || activeModel,
+      jobId, title: ir.project.title, prompt: req.prompt, mp4Path: finalMp4Path,
+      thumbnailPath: middleFrame, modelId: activeModel, effort, stylePreset, profile,
     });
-
-    emit('done', 'Gotowe w Media Vault', visionIterations, { modelId: scene.modelId || activeModel });
+    emit('done', `Wygenerowano: ${activeModel} · styl ${stylePreset} · ${dims.width}×${dims.height}`, { modelId: activeModel });
     return {
-      ok: true,
-      jobId,
-      title: scene.title,
-      filePath: saved.filePath,
-      mediaAssetId: saved.id,
-      previewUrl: saved.previewUrl,
-      downloadUrl: saved.downloadUrl,
-      modelId: scene.modelId || activeModel,
-      effort,
-      visionIterations,
-      compileAttempts,
-      sfxCount,
-      probe: probeResult,
+      ok: true, jobId, title: ir.project.title, filePath: saved.filePath, mediaAssetId: saved.id,
+      previewUrl: saved.previewUrl, downloadUrl: saved.downloadUrl, modelId: activeModel,
+      effort, stylePreset, profile, visionIterations: directed.repairAttempts,
+      compileAttempts, sfxCount, probe: probeResult,
     };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    emit('failed', message, visionIterations);
+    emit('failed', message);
     return { ok: false, error: message };
   } finally {
     if (ws) cleanupWs(ws);

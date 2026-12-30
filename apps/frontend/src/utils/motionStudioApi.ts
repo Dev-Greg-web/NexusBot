@@ -1,11 +1,13 @@
 import { apiFetch } from './apiClient';
 
 export type MotionAspectRatio = '9:16' | '16:9' | '1:1';
-export type MotionDurationSec = 6 | 10 | 15 | 30;
+export type MotionDurationSec = 6 | 10 | 12 | 15 | 30;
 export type MotionFps = 30 | 60;
+export type MotionQualityProfile = 'preview_540p' | 'standard_1080p';
 export type MotionEffort = 'low' | 'medium' | 'high';
 
 export type MotionJobStage =
+  | 'planning_storyboard'
   | 'writing_scene'
   | 'compiling'
   | 'rendering_frames'
@@ -20,6 +22,7 @@ export interface MotionGeneratePayload {
   aspectRatio: MotionAspectRatio;
   durationSec: MotionDurationSec;
   fps: MotionFps;
+  profile?: MotionQualityProfile;
   enableSfx: boolean;
   provider?: string;
   modelId?: string;
@@ -37,6 +40,8 @@ export interface MotionGenerateResult {
   downloadUrl?: string;
   modelId?: string;
   effort?: string;
+  stylePreset?: string;
+  profile?: MotionQualityProfile;
   visionIterations?: number;
   compileAttempts?: number;
   sfxCount?: number;
@@ -60,21 +65,22 @@ export interface MotionJobSnapshot {
 }
 
 export const MOTION_STAGE_LABELS: Record<MotionJobStage, string> = {
-  writing_scene: 'Piszę scenę…',
-  compiling: 'Kompiluję…',
-  rendering_frames: 'Renderuję klatki podglądu…',
-  vision_audit: 'Sprawdzam obraz (Vision)…',
-  fixing_scene: 'Poprawiam scenę (Vision)…',
+  planning_storyboard: 'AI Director: tworzę Scene IR (JSON)…',
+  writing_scene: 'Przygotowuję ujęcia MapLibre 3D + Motion Blur…',
+  compiling: 'Pakuję kompozycję Remotion…',
+  rendering_frames: 'Renderuję klatki podglądu PNG…',
+  vision_audit: 'Weryfikuję jakość klatek…',
+  fixing_scene: 'Poprawiam Scene IR…',
   rendering_mp4: 'Finalny render MP4 z SFX…',
   done: 'Gotowe w Media Vault',
   failed: 'Błąd generowania',
 };
 
 export const MOTION_PIPELINE_ORDER: MotionJobStage[] = [
+  'planning_storyboard',
   'writing_scene',
   'compiling',
   'rendering_frames',
-  'vision_audit',
   'rendering_mp4',
   'done',
 ];

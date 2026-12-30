@@ -73,6 +73,11 @@ export function MediaVaultCard({ asset, selected, isDuplicate, onToggleSelect, o
           <p className="mt-0.5 text-[10.5px] text-zinc-400">
             {formatBytes(asset.sizeBytes)} · {badge.label} · {formatShortDate(asset.createdAt)}
           </p>
+          {asset.provider?.startsWith('motion-studio:') && (
+            <p className="mt-1 inline-flex max-w-full truncate rounded border border-cyan-500/25 bg-cyan-500/10 px-1.5 py-0.5 font-mono text-[9.5px] text-cyan-200">
+              Wygenerowano: {asset.provider.replace('motion-studio:', '')}
+            </p>
+          )}
         </div>
       </div>
 

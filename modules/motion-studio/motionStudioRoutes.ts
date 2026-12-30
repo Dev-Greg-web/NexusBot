@@ -14,14 +14,15 @@ import { runMotionStudioJob } from './motionStudioRunner.ts';
 import {
   DEFAULT_MOTION_EFFORT,
   DEFAULT_MOTION_MODEL,
+  DEFAULT_MOTION_PROFILE,
   DEFAULT_MOTION_PROVIDER,
   VALID_ASPECT_RATIOS,
-  VALID_DURATIONS,
   VALID_FPS,
+  VALID_QUALITY_PROFILES,
   type MotionAspectRatio,
-  type MotionDurationSec,
   type MotionFps,
   type MotionGenerateRequest,
+  type MotionQualityProfile,
 } from './motionTypes.ts';
 
 type SendJson = (res: ServerResponse, status: number, payload: unknown) => void;
@@ -73,14 +74,19 @@ function parseGenerateRequest(body: Record<string, unknown>): { ok: true; value:
   if (!VALID_ASPECT_RATIOS.includes(rawAspect)) {
     return { ok: false, error: `Nieobsługiwany format: ${rawAspect}. Dozwolone: 9:16, 16:9, 1:1.` };
   }
-  const rawDuration = Number(body.durationSec ?? 10) as MotionDurationSec;
-  if (!VALID_DURATIONS.includes(rawDuration)) {
-    return { ok: false, error: `Nieobsługiwana długość: ${rawDuration}s. Dozwolone: 6, 10, 15, 30.` };
+  const rawDuration = Number(body.durationSec ?? 12);
+  if (!Number.isFinite(rawDuration) || rawDuration < 6 || rawDuration > 30) {
+    return { ok: false, error: `Nieobsługiwana długość: ${rawDuration}s. Dozwolone: 6–30s.` };
   }
+  const durationSec = Math.round(rawDuration);
   const rawFps = Number(body.fps ?? 30) as MotionFps;
   if (!VALID_FPS.includes(rawFps)) {
     return { ok: false, error: `Nieobsługiwane FPS: ${rawFps}. Dozwolone: 30 lub 60.` };
   }
+  const rawProfile = typeof body.profile === 'string' ? body.profile.trim() : '';
+  const profile: MotionQualityProfile = VALID_QUALITY_PROFILES.includes(rawProfile as MotionQualityProfile)
+    ? (rawProfile as MotionQualityProfile)
+    : DEFAULT_MOTION_PROFILE;
   const rawProvider = typeof body.provider === 'string' ? body.provider.trim().toLowerCase() : '';
   const provider: ProviderId = VALID_PROVIDERS.has(rawProvider as ProviderId)
     ? (rawProvider as ProviderId)
@@ -100,8 +106,9 @@ function parseGenerateRequest(body: Record<string, unknown>): { ok: true; value:
     value: {
       prompt,
       aspectRatio: rawAspect,
-      durationSec: rawDuration,
+      durationSec,
       fps: rawFps,
+      profile,
       enableSfx: body.enableSfx !== false,
       provider,
       modelId,

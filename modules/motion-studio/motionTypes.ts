@@ -1,13 +1,16 @@
 import type { ProviderId } from '../../shared/contracts/types.ts';
 import type { ReasoningEffort } from '../../shared/providers/effortMapping.ts';
 import type { MediaProbeResult } from '../media/video/mediaProbe.ts';
+import { resolveProfileDimensions, type CinematicSceneIR, type MotionQualityProfile } from './sceneIrSchema.ts';
 
 export type MotionAspectRatio = '9:16' | '16:9' | '1:1';
-export type MotionDurationSec = 6 | 10 | 15 | 30;
+export type MotionDurationSec = number;
 export type MotionFps = 30 | 60;
 export type MotionSfxType = 'whoosh' | 'pop' | 'tick' | 'click' | 'riser' | 'impact';
+export type { MotionQualityProfile, CinematicSceneIR };
 
 export type MotionJobStage =
+  | 'planning_storyboard'
   | 'writing_scene'
   | 'compiling'
   | 'rendering_frames'
@@ -19,11 +22,13 @@ export type MotionJobStage =
 
 export const DEFAULT_MOTION_MODEL = 'gemini-4-neon';
 export const DEFAULT_MOTION_PROVIDER: ProviderId = 'gemini';
-export const DEFAULT_MOTION_EFFORT: ReasoningEffort = 'high';
+export const DEFAULT_MOTION_EFFORT: ReasoningEffort = 'medium';
+export const DEFAULT_MOTION_PROFILE: MotionQualityProfile = 'standard_1080p';
 
 export const VALID_ASPECT_RATIOS: readonly MotionAspectRatio[] = ['9:16', '16:9', '1:1'];
-export const VALID_DURATIONS: readonly MotionDurationSec[] = [6, 10, 15, 30];
+export const VALID_DURATIONS: readonly number[] = [6, 10, 12, 15, 30];
 export const VALID_FPS: readonly MotionFps[] = [30, 60];
+export const VALID_QUALITY_PROFILES: readonly MotionQualityProfile[] = ['preview_540p', 'standard_1080p'];
 export const VALID_SFX_TYPES: readonly MotionSfxType[] = ['whoosh', 'pop', 'tick', 'click', 'riser', 'impact'];
 
 export interface MotionSfxCue {
@@ -37,11 +42,31 @@ export interface MotionGenerateRequest {
   aspectRatio: MotionAspectRatio;
   durationSec: MotionDurationSec;
   fps: MotionFps;
+  profile?: MotionQualityProfile;
   enableSfx: boolean;
   provider?: ProviderId;
   modelId?: string;
   effort?: ReasoningEffort;
   maxVisionIterations?: number;
+}
+
+export interface MotionStoryboardScene {
+  id: number;
+  startSec: number;
+  endSec: number;
+  visualGoal: string;
+  camera3d: string;
+  motion: string;
+  keyElements: string[];
+  onScreenText: string;
+}
+
+export interface MotionStoryboard {
+  title: string;
+  palette: string[];
+  scenes: MotionStoryboardScene[];
+  modelId: string;
+  provider: ProviderId;
 }
 
 export interface MotionScenePayload {
@@ -62,6 +87,7 @@ export interface MotionPreviewFrame {
 export interface MotionVisionAuditResult {
   approved: boolean;
   score: number;
+  topicMatches?: boolean;
   issues: string[];
   fixInstructions: string;
 }
@@ -86,10 +112,13 @@ export type MotionGenerateResult =
       downloadUrl: string;
       modelId: string;
       effort: ReasoningEffort;
+      stylePreset?: string;
+      profile?: MotionQualityProfile;
       visionIterations: number;
       compileAttempts: number;
       sfxCount: number;
       probe: MediaProbeResult;
+      warning?: string;
     }
   | {
       ok: false;
@@ -128,7 +157,21 @@ export interface MotionSavedAsset {
 
 export interface MotionRunnerDeps {
   isCloud?: () => boolean;
-  generateScene?: (req: MotionGenerateRequest, signal?: AbortSignal) => Promise<MotionScenePayload>;
+  directSceneIr?: (
+    req: MotionGenerateRequest,
+    signal?: AbortSignal,
+  ) => Promise<{ ir: CinematicSceneIR; provider: ProviderId; modelId: string; repairAttempts: number }>;
+  prepareCinematicWorkspace?: (
+    jobId: string,
+    ir: CinematicSceneIR,
+    req: MotionGenerateRequest,
+  ) => MotionWorkspaceHandle;
+  planStoryboard?: (req: MotionGenerateRequest, signal?: AbortSignal) => Promise<MotionStoryboard>;
+  generateScene?: (
+    req: MotionGenerateRequest,
+    signal?: AbortSignal,
+    storyboard?: MotionStoryboard,
+  ) => Promise<MotionScenePayload>;
   fixSceneCompile?: (
     code: string,
     compilerError: string,
@@ -145,6 +188,7 @@ export interface MotionRunnerDeps {
     audit: MotionVisionAuditResult,
     req: MotionGenerateRequest,
     signal?: AbortSignal,
+    storyboard?: MotionStoryboard,
   ) => Promise<MotionScenePayload>;
   prepareWorkspace?: (jobId: string, sceneCode: string, req: MotionGenerateRequest) => MotionWorkspaceHandle;
   updateSceneCode?: (ws: MotionWorkspaceHandle, sceneCode: string) => void;
@@ -178,12 +222,16 @@ export interface MotionRunnerDeps {
     mp4Path: string;
     thumbnailPath?: string;
     modelId: string;
+    effort?: ReasoningEffort;
+    stylePreset?: string;
+    profile?: MotionQualityProfile;
   }) => Promise<MotionSavedAsset>;
   cleanup?: (ws: MotionWorkspaceHandle) => void;
 }
 
-export function resolveMotionDimensions(aspectRatio: MotionAspectRatio): { width: number; height: number } {
-  if (aspectRatio === '16:9') return { width: 1920, height: 1080 };
-  if (aspectRatio === '1:1') return { width: 1080, height: 1080 };
-  return { width: 1080, height: 1920 };
+export function resolveMotionDimensions(
+  aspectRatio: MotionAspectRatio,
+  profile: MotionQualityProfile = DEFAULT_MOTION_PROFILE,
+): { width: number; height: number } {
+  return resolveProfileDimensions(aspectRatio, profile);
 }

@@ -86,7 +86,14 @@ export function MotionStudioProgressBar({ job, onCancel, onDismiss }: Props) {
         </div>
       </div>
 
-      <p className="mt-1 truncate text-[10.5px] opacity-85">{job.detail}</p>
+      <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-[10.5px] opacity-85">
+        <p className="min-w-0 truncate">{job.detail}</p>
+        <span className="shrink-0 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[9.5px] font-medium">
+          {isDone ? 'Wygenerowano' : 'Model'}: {job.result?.modelId || job.modelId}
+          {job.result?.stylePreset ? ` · ${job.result.stylePreset}` : ''}
+          {job.result?.profile ? ` · ${job.result.profile === 'preview_540p' ? '540p' : '1080p'}` : ''}
+        </span>
+      </div>
 
       <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-black/35">
         <div className={`h-full rounded-full transition-all duration-300 ${barCls}`} style={{ width: `${progressPct}%` }} />

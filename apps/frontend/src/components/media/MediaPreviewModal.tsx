@@ -151,6 +151,9 @@ export const MediaPreviewModal: React.FC<MediaPreviewModalProps> = ({ asset, onC
             <h3 className="truncate text-sm font-semibold">{asset.filename}</h3>
             <p className="text-xs text-zinc-400">
               {formatBytes(asset.sizeBytes)} · {asset.storageProvider} · {new Date(asset.createdAt).toLocaleString()}
+              {asset.provider?.startsWith('motion-studio:') && (
+                <> · <span className="font-mono text-cyan-300">Wygenerowano: {asset.provider.replace('motion-studio:', '')}</span></>
+              )}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">

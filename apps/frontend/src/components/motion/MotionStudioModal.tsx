@@ -6,6 +6,7 @@ import type {
   MotionEffort,
   MotionFps,
   MotionGeneratePayload,
+  MotionQualityProfile,
 } from '../../utils/motionStudioApi';
 
 interface Props {
@@ -20,23 +21,35 @@ const ASPECTS: Array<{ id: MotionAspectRatio; label: string; desc: string }> = [
   { id: '1:1', label: '1:1 Kwadrat', desc: '1080×1080' },
 ];
 
-const DURATIONS: MotionDurationSec[] = [6, 10, 15, 30];
+const DURATIONS: MotionDurationSec[] = [6, 10, 12, 15, 30];
 const FPS_OPTIONS: MotionFps[] = [30, 60];
+const PROFILES: Array<{ id: MotionQualityProfile; label: string; hint: string }> = [
+  { id: 'preview_540p', label: 'Podgląd 540p', hint: 'Szybki' },
+  { id: 'standard_1080p', label: 'Full HD 1080p', hint: 'Finalny' },
+];
 
-const MODEL_OPTIONS: Array<{ id: string; label: string; provider: string; modelId: string; effort: MotionEffort }> = [
-  { id: 'neon-high', label: 'Gemini 4 Neon · High (domyślny)', provider: 'gemini', modelId: 'gemini-4-neon', effort: 'high' },
-  { id: 'hydrogen-high', label: 'Gemini 4 Hydrogen · High', provider: 'gemini', modelId: 'gemini-4-hydrogen', effort: 'high' },
-  { id: 'carbon-medium', label: 'Gemini 4 Carbon · Medium', provider: 'gemini', modelId: 'gemini-4-carbon', effort: 'medium' },
-  { id: 'auto-high', label: 'Smart Router · Auto', provider: 'gemini', modelId: 'gemini-4-neon', effort: 'high' },
+const MODEL_OPTIONS: Array<{ id: string; label: string; provider: string; modelId: string }> = [
+  { id: 'neon', label: 'Gemini 4 Neon (domyślny)', provider: 'gemini', modelId: 'gemini-4-neon' },
+  { id: 'hydrogen', label: 'Gemini 4 Hydrogen', provider: 'gemini', modelId: 'gemini-4-hydrogen' },
+  { id: 'carbon', label: 'Gemini 4 Carbon', provider: 'gemini', modelId: 'gemini-4-carbon' },
+  { id: 'auto', label: 'Smart Router · Auto (OpenRouter / Groq)', provider: 'gemini', modelId: 'gemini-4-neon' },
+];
+
+const EFFORT_OPTIONS: Array<{ id: MotionEffort; label: string; hint: string }> = [
+  { id: 'low', label: 'Low', hint: 'Najszybszy' },
+  { id: 'medium', label: 'Medium', hint: 'Zalecany' },
+  { id: 'high', label: 'High', hint: 'Najdokładniejszy' },
 ];
 
 export function MotionStudioModal({ initialPrompt = '', onClose, onSubmit }: Props) {
   const [prompt, setPrompt] = useState(initialPrompt);
   const [aspectRatio, setAspectRatio] = useState<MotionAspectRatio>('9:16');
-  const [durationSec, setDurationSec] = useState<MotionDurationSec>(10);
+  const [durationSec, setDurationSec] = useState<MotionDurationSec>(12);
   const [fps, setFps] = useState<MotionFps>(30);
+  const [profile, setProfile] = useState<MotionQualityProfile>('standard_1080p');
   const [enableSfx, setEnableSfx] = useState(true);
-  const [modelKey, setModelKey] = useState('neon-high');
+  const [modelKey, setModelKey] = useState('neon');
+  const [effort, setEffort] = useState<MotionEffort>('medium');
   const [error, setError] = useState<string | null>(null);
 
   const valid = prompt.trim().length >= 3;
@@ -52,10 +65,11 @@ export function MotionStudioModal({ initialPrompt = '', onClose, onSubmit }: Pro
       aspectRatio,
       durationSec,
       fps,
+      profile,
       enableSfx,
       provider: chosen.provider,
       modelId: chosen.modelId,
-      effort: chosen.effort,
+      effort,
       maxVisionIterations: 3,
     };
     onSubmit(payload);
@@ -79,7 +93,7 @@ export function MotionStudioModal({ initialPrompt = '', onClose, onSubmit }: Pro
             </div>
             <div>
               <h3 className="text-[14px] font-semibold leading-tight">NEXUS Motion Studio</h3>
-              <p className="text-[10.5px] text-zinc-400">Swobodny Remotion + SFX + Vision self-correction → MP4</p>
+              <p className="text-[10.5px] text-zinc-400">Cinematic Scene IR (JSON) + MapLibre 3D + Motion Blur + SFX → MP4</p>
             </div>
           </div>
           <button
@@ -129,7 +143,7 @@ export function MotionStudioModal({ initialPrompt = '', onClose, onSubmit }: Pro
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div>
               <label className={lblCls}>Długość</label>
-              <div className="grid grid-cols-4 gap-1">
+              <div className="grid grid-cols-5 gap-1">
                 {DURATIONS.map((d) => (
                   <button
                     key={d}
@@ -185,12 +199,55 @@ export function MotionStudioModal({ initialPrompt = '', onClose, onSubmit }: Pro
           </div>
 
           <div>
-            <label className={lblCls}>Model</label>
-            <select value={modelKey} onChange={(e) => setModelKey(e.target.value)} className={inputCls}>
-              {MODEL_OPTIONS.map((m) => (
-                <option key={m.id} value={m.id}>{m.label}</option>
+            <label className={lblCls}>Profil jakości</label>
+            <div className="grid grid-cols-2 gap-2">
+              {PROFILES.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => setProfile(p.id)}
+                  className={`flex items-center justify-center gap-2 rounded-lg border py-1.5 text-[11.5px] font-semibold cursor-pointer ${
+                    profile === p.id
+                      ? 'border-[#3B82F6] bg-[#3B82F6]/15 text-blue-200'
+                      : 'border-white/[0.08] bg-[#1B1B20] text-zinc-300 hover:bg-white/[0.08]'
+                  }`}
+                >
+                  <span>{p.label}</span>
+                  <span className="text-[9.5px] font-normal text-zinc-400">{p.hint}</span>
+                </button>
               ))}
-            </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label className={lblCls}>Model</label>
+              <select value={modelKey} onChange={(e) => setModelKey(e.target.value)} className={inputCls}>
+                {MODEL_OPTIONS.map((m) => (
+                  <option key={m.id} value={m.id}>{m.label}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className={lblCls}>Poziom myślenia (Effort)</label>
+              <div className="grid grid-cols-3 gap-1">
+                {EFFORT_OPTIONS.map((e) => (
+                  <button
+                    key={e.id}
+                    type="button"
+                    onClick={() => setEffort(e.id)}
+                    title={e.hint}
+                    className={`rounded-lg border py-1.5 text-[11.5px] font-semibold cursor-pointer ${
+                      effort === e.id
+                        ? 'border-[#3B82F6] bg-[#3B82F6]/15 text-blue-200'
+                        : 'border-white/[0.08] bg-[#1B1B20] text-zinc-300 hover:bg-white/[0.08]'
+                    }`}
+                  >
+                    {e.label}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
 
           {error && (
@@ -201,7 +258,7 @@ export function MotionStudioModal({ initialPrompt = '', onClose, onSubmit }: Pro
         </div>
 
         <div className="flex items-center justify-between gap-2 border-t border-white/[0.08] px-5 py-3">
-          <span className="text-[10.5px] text-zinc-500">Render działa w tle · max 3 iteracje Vision</span>
+          <span className="text-[10.5px] text-zinc-500">AI Director (Scene IR) → Remotion → FFmpeg SFX</span>
           <div className="flex items-center gap-2">
             <button
               type="button"
