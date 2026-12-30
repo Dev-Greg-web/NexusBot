@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   CloudflareR2Storage,
   createObjectStorage,
+  getR2Config,
   isR2Configured,
   LocalFsStorage,
   normalizeObjectKey,
@@ -132,5 +133,25 @@ describe('objectStorage (LocalFsStorage & CloudflareR2Storage)', () => {
     expect(createObjectStorage({ NEXUS_RUNTIME_MODE: 'cloud', ...r2Env }).provider).toBe('r2');
     expect(createObjectStorage({ NEXUS_STORAGE_PROVIDER: 'r2', ...r2Env }).provider).toBe('r2');
     expect(createObjectStorage({ NEXUS_RUNTIME_MODE: 'cloud' }).provider).toBe('local');
+  });
+
+  it('supports custom S3_ENDPOINT and S3_REGION without R2_ACCOUNT_ID (e.g. Backblaze B2)', () => {
+    const b2Env = {
+      S3_ENDPOINT: 'https://s3.eu-central-003.backblazeb2.com',
+      S3_REGION: 'eu-central-003',
+      R2_ACCESS_KEY_ID: 'b2-key',
+      R2_SECRET_ACCESS_KEY: 'b2-secret',
+      R2_BUCKET_NAME: 'nexus-b2',
+    };
+    expect(isR2Configured(b2Env)).toBe(true);
+    expect(getR2Config(b2Env)).toEqual({
+      accountId: '',
+      accessKeyId: 'b2-key',
+      secretAccessKey: 'b2-secret',
+      bucketName: 'nexus-b2',
+      endpoint: 'https://s3.eu-central-003.backblazeb2.com',
+      region: 'eu-central-003',
+    });
+    expect(createObjectStorage({ NEXUS_RUNTIME_MODE: 'cloud', ...b2Env }).provider).toBe('r2');
   });
 });

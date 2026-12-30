@@ -31,6 +31,8 @@ export interface R2Config {
   accessKeyId: string;
   secretAccessKey: string;
   bucketName: string;
+  endpoint?: string;
+  region?: string;
 }
 
 export function getR2Config(env: NodeJS.ProcessEnv = process.env): R2Config | null {
@@ -38,8 +40,17 @@ export function getR2Config(env: NodeJS.ProcessEnv = process.env): R2Config | nu
   const accessKeyId = env.R2_ACCESS_KEY_ID?.trim() ?? '';
   const secretAccessKey = env.R2_SECRET_ACCESS_KEY?.trim() ?? '';
   const bucketName = env.R2_BUCKET_NAME?.trim() ?? '';
-  if (!accountId || !accessKeyId || !secretAccessKey || !bucketName) return null;
-  return { accountId, accessKeyId, secretAccessKey, bucketName };
+  const endpoint = env.S3_ENDPOINT?.trim() || undefined;
+  const region = env.S3_REGION?.trim() || undefined;
+  if ((!endpoint && !accountId) || !accessKeyId || !secretAccessKey || !bucketName) return null;
+  return {
+    accountId,
+    accessKeyId,
+    secretAccessKey,
+    bucketName,
+    ...(endpoint ? { endpoint } : {}),
+    ...(region ? { region } : {}),
+  };
 }
 
 export function isR2Configured(env: NodeJS.ProcessEnv = process.env): boolean {
@@ -150,8 +161,8 @@ export class CloudflareR2Storage implements ObjectStorage {
     this.client =
       injectedClient ??
       new S3Client({
-        region: 'auto',
-        endpoint: `https://${config.accountId}.r2.cloudflarestorage.com`,
+        region: config.region?.trim() || 'auto',
+        endpoint: config.endpoint?.trim() || `https://${config.accountId}.r2.cloudflarestorage.com`,
         credentials: {
           accessKeyId: config.accessKeyId,
           secretAccessKey: config.secretAccessKey,

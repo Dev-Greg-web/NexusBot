@@ -104,4 +104,31 @@ describe('runWithKeyRotation availability & diagnostics', () => {
     const res = await runWithKeyRotation('openrouter', async () => 'recovered', () => false);
     expect(res).toBe('recovered');
   });
+
+  it('9. rotates across comma-separated and _2/_3 ENV keys in cloud mode on 429', async () => {
+    const prevMode = process.env.NEXUS_RUNTIME_MODE;
+    const prevKey2 = process.env.OPENROUTER_API_KEY_2;
+    const prevKey3 = process.env.OPENROUTER_API_KEY_3;
+    process.env.NEXUS_RUNTIME_MODE = 'cloud';
+    process.env.OPENROUTER_API_KEY = 'sk-or-env-1111, sk-or-env-2222';
+    process.env.OPENROUTER_API_KEY_2 = 'sk-or-env-3333';
+    process.env.OPENROUTER_API_KEY_3 = 'sk-or-env-2222'; // duplicate should be ignored
+    try {
+      const seen: string[] = [];
+      const res = await runWithKeyRotation('openrouter', async (key) => {
+        seen.push(key.slice(-4));
+        if (!key.endsWith('3333')) throw new ProviderCallError('Rate limit', true, 429);
+        return 'cloud-rotated-ok';
+      }, () => false, { modelId: 'test-model' });
+      expect(res).toBe('cloud-rotated-ok');
+      expect(seen).toEqual(['1111', '2222', '3333']);
+    } finally {
+      if (prevMode === undefined) delete process.env.NEXUS_RUNTIME_MODE;
+      else process.env.NEXUS_RUNTIME_MODE = prevMode;
+      if (prevKey2 === undefined) delete process.env.OPENROUTER_API_KEY_2;
+      else process.env.OPENROUTER_API_KEY_2 = prevKey2;
+      if (prevKey3 === undefined) delete process.env.OPENROUTER_API_KEY_3;
+      else process.env.OPENROUTER_API_KEY_3 = prevKey3;
+    }
+  });
 });

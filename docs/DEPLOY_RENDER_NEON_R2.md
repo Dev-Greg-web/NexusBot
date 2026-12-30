@@ -33,6 +33,8 @@ Ten poradnik prowadzi krok po kroku przez uruchomienie NEXUS w trybie **24/7 za 
    - **Secret Access Key** → **`R2_SECRET_ACCESS_KEY`**,
    - nazwę bucketa → **`R2_BUCKET_NAME`**.
 
+- **Backblaze B2 (opcjonalna darmowa alternatywa S3 bez karty kredytowej):** ustaw `S3_ENDPOINT` (np. `https://s3.eu-central-003.backblazeb2.com`) oraz `S3_REGION` (np. `eu-central-003`) — wtedy `R2_ACCOUNT_ID` nie jest wymagane. `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` i `R2_BUCKET_NAME` uzupełnij kluczami aplikacji i nazwą bucketa z Backblaze B2.
+
 ---
 
 ## Krok 3: Wdrożenie na Render z `render.yaml` / GitHub
@@ -52,7 +54,9 @@ Ten poradnik prowadzi krok po kroku przez uruchomienie NEXUS w trybie **24/7 za 
 | `R2_ACCOUNT_ID` | Cloudflare → R2 → Account ID |
 | `R2_ACCESS_KEY_ID` | Cloudflare → R2 API Token |
 | `R2_SECRET_ACCESS_KEY` | Cloudflare → R2 API Token |
-| `R2_BUCKET_NAME` | Nazwa bucketa R2 (np. `nexus-media`) |
+| `R2_BUCKET_NAME` | Nazwa bucketa R2 / Backblaze B2 (np. `nexus-media`) |
+| `S3_ENDPOINT` | Opcjonalnie dla Backblaze B2 / innego S3 (np. `https://s3.eu-central-003.backblazeb2.com`); zastępuje `R2_ACCOUNT_ID` |
+| `S3_REGION` | Opcjonalnie region S3 (domyślnie `auto`, np. `eu-central-003` dla B2) |
 | `GEMINI_API_KEY` | Google AI Studio (opcjonalnie) |
 | `GROQ_API_KEY` | console.groq.com (opcjonalnie) |
 | `OPENROUTER_API_KEY` | openrouter.ai (opcjonalnie) |

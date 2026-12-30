@@ -68,10 +68,21 @@ function writeVault(vault: VaultRaw): void {
   }
 }
 
-function getEnvSecret(provider: ProviderId): string {
-  const envName = ENV_MAP[provider];
-  return envName ? (process.env[envName]?.trim() ?? '') : '';
+function getEnvSecrets(provider: ProviderId): string[] {
+  const base = ENV_MAP[provider];
+  if (!base) return [];
+  const raw = [process.env[base], process.env[`${base}_2`], process.env[`${base}_3`]];
+  const out: string[] = [];
+  for (const v of raw) {
+    for (const part of (v ?? '').split(',')) {
+      const k = part.trim();
+      if (k && !out.includes(k)) out.push(k);
+    }
+  }
+  return out;
 }
+const toEnvEntries = (keys: string[], basePriority: number) =>
+  keys.map((value, i) => ({ id: i === 0 ? 'env' : `env-${i + 1}`, label: keys.length === 1 ? 'ENV' : `ENV #${i + 1}`, value, priority: basePriority + i }));
 
 function loadEntries(provider: ProviderId): StoredKeyEntry[] {
   const vault = readVault();
@@ -125,8 +136,8 @@ export function listKeysMeta(provider: ProviderId): ApiKeyMeta[] {
 
 export function getUsableKeys(provider: ProviderId): { id: string; label: string; value: string; priority: number }[] {
   if (getRuntimeConfig().isCloud) {
-    const envVal = getEnvSecret(provider);
-    if (envVal) return [{ id: 'env', label: 'ENV', value: envVal, priority: 0 }];
+    const envKeys = getEnvSecrets(provider);
+    if (envKeys.length > 0) return toEnvEntries(envKeys, 0);
     if (!existsSync(getVaultPath())) return [];
   }
   const now = Date.now();
@@ -137,11 +148,7 @@ export function getUsableKeys(provider: ProviderId): { id: string; label: string
     const value = decryptPayload(e.encrypted);
     if (value) out.push({ id: e.id, label: e.label, value, priority: e.priority });
   }
-  if (out.length === 0) {
-    const envVal = getEnvSecret(provider);
-    if (envVal) out.push({ id: 'env', label: 'ENV', value: envVal, priority: 999 });
-  }
-  return out;
+  return out.length > 0 ? out : toEnvEntries(getEnvSecrets(provider), 999);
 }
 
 export function getKeyValueById(provider: ProviderId, keyId: string): string | null {
@@ -198,7 +205,7 @@ export function deleteApiKey(provider: ProviderId, keyId: string): ApiKeyMeta[] 
 }
 
 export function markKeyCooldown(provider: ProviderId, keyId: string, seconds: number, reason: string): void {
-  if (keyId === 'env') return;
+  if (keyId === 'env' || keyId.startsWith('env-')) return;
   updateApiKeyMeta(provider, keyId, {
     status: 'cooldown',
     cooldownUntil: Date.now() + Math.max(5, seconds) * 1000,
@@ -207,12 +214,12 @@ export function markKeyCooldown(provider: ProviderId, keyId: string, seconds: nu
 }
 
 export function markKeyInvalid(provider: ProviderId, keyId: string, reason: string): void {
-  if (keyId === 'env') return;
+  if (keyId === 'env' || keyId.startsWith('env-')) return;
   updateApiKeyMeta(provider, keyId, { status: 'invalid', cooldownUntil: null, lastError: reason.slice(0, 140) });
 }
 
 export function markKeyUsed(_provider: ProviderId, keyId: string): void {
-  if (keyId === 'env') return;
+  if (keyId === 'env' || keyId.startsWith('env-')) return;
   lastUsedAtCache.set(keyId, new Date().toISOString());
 }
 
@@ -237,7 +244,7 @@ export function deleteSecret(provider: SecretProviderId): void {
 
 export function getSecretMeta(provider: SecretProviderId): { configured: boolean; source: 'vault' | 'env' | 'none'; last4?: string } {
   if (getRuntimeConfig().isCloud) {
-    const envVal = getEnvSecret(provider);
+    const envVal = getEnvSecrets(provider)[0] ?? '';
     if (envVal) return { configured: true, source: 'env', last4: envVal.length >= 4 ? envVal.slice(-4) : undefined };
     if (!existsSync(getVaultPath())) return { configured: false, source: 'none' };
   }
@@ -247,7 +254,7 @@ export function getSecretMeta(provider: SecretProviderId): { configured: boolean
     const val = decryptPayload(firstActive.encrypted);
     if (val) return { configured: true, source: 'vault', last4: val.length >= 4 ? val.slice(-4) : undefined };
   }
-  const envVal = getEnvSecret(provider);
+  const envVal = getEnvSecrets(provider)[0] ?? '';
   if (envVal) return { configured: true, source: 'env', last4: envVal.length >= 4 ? envVal.slice(-4) : undefined };
   return { configured: false, source: 'none' };
 }
