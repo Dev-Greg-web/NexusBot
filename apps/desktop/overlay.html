@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self';" />
+    <title>NEXUS Computer Use Control</title>
+    <link rel="stylesheet" href="overlay.css" />
+  </head>
+  <body>
+    <main id="overlay-root" class="overlay-root hidden" aria-live="polite">
+      <div class="status-row">
+        <div class="status-icon" aria-hidden="true">N</div>
+        <div class="status-body">
+          <div class="status-top">
+            <strong id="status-agent">NEXUS AI</strong>
+            <span id="status-state" class="status-state">NEXUS AI CONTROL</span>
+          </div>
+          <p id="status-task">Aktywne zadanie</p>
+          <p id="status-window">Okno: niedostępne</p>
+        </div>
+        <div class="control-buttons">
+          <button id="reclaim-control" type="button">ODZYSKAJ</button>
+          <button id="stop-ai" type="button">STOP AI</button>
+        </div>
+        <button id="overlay-close" class="overlay-close" type="button" title="Zamknij komunikat (nie cofa STOP AI)" aria-label="Zamknij komunikat">×</button>
+      </div>
+      <div id="progress-panel" class="progress-panel hidden">
+        <div class="progress-line"><span class="progress-label">Teraz:</span><span id="progress-current">—</span></div>
+        <div class="progress-line"><span class="progress-label">Postęp:</span><span id="progress-steps">Oczekiwanie na zdarzenia</span></div>
+        <div class="progress-line"><span class="progress-label">Ostatnio:</span><span id="progress-last">—</span></div>
+        <div id="progress-next-row" class="progress-line hidden"><span class="progress-label">Dalej:</span><span id="progress-next">—</span></div>
+      </div>
+      <section id="permission-request" class="permission-request hidden" aria-label="Prośba NEXUS-a o kontrolę pulpitu">
+        <strong id="permission-title">NEXUS PROSI O KONTROLĘ</strong>
+        <p id="permission-operation"></p>
+        <p id="permission-task-window"></p>
+        <div class="permission-actions">
+          <button id="permission-approve" type="button">PRZEKAŻ KONTROLĘ</button>
+          <button id="permission-later" type="button">NIE TERAZ</button>
+          <button id="permission-deny" type="button">ODMÓW</button>
+        </div>
+      </section>
+      <button id="reopen-request" class="reopen-request hidden" type="button">Otwórz odłożoną prośbę</button>
+    </main>
+    <script src="overlay.js"></script>
+  </body>
+</html>

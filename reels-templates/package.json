@@ -1,0 +1,20 @@
+{
+  "name": "nexus-reels-templates",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Lightweight Remotion templates for NEXUS dynamic vertical reels captions",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "render": "remotion render src/index.ts DynamicReel out/rolka_captions.webm --codec=vp8"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "remotion": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.1.16",
+    "typescript": "~5.9.3"
+  }
+}

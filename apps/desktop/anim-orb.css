@@ -1,0 +1,297 @@
+/* ORB — 4-phase cinematic energy sphere WORKING animation (3.0s seamless loop) */
+/* Strictly scoped to .nx-mascot--orb / .nx-mascot--fuzzy-circle so other mascots are untouched */
+
+.nx-mascot--orb {
+  transform-origin: 50px 50px;
+}
+
+.nx-orb-aura,
+.nx-orb-core,
+.nx-orb-plasma-a,
+.nx-orb-plasma-b,
+.nx-orb-ring-group,
+.nx-orb-sheen,
+.nx-orb-wave,
+.nx-orb-flash,
+.nx-orb-flare,
+.nx-orb-spark,
+.nx-orb-sphere {
+  transform-origin: 50px 50px;
+  pointer-events: none;
+}
+
+/* Resting / IDLE defaults: clean dimensional glass orb with subtle core & hints of orbital rings */
+.nx-orb-aura { opacity: 0.28; }
+.nx-orb-core { opacity: 0.66; }
+.nx-orb-plasma-a { opacity: 0.56; }
+.nx-orb-plasma-b { opacity: 0.36; }
+.nx-orb-ring-1 { transform: rotate(-32deg); opacity: 0.34; }
+.nx-orb-ring-2 { transform: rotate(38deg); opacity: 0.26; }
+.nx-orb-ring-3 { transform: rotate(-6deg); opacity: 0.18; }
+.nx-orb-sheen,
+.nx-orb-wave,
+.nx-orb-flash,
+.nx-orb-flare,
+.nx-orb-spark { opacity: 0; }
+
+/* Ensure WORKING animation overrides generic fuzzy rules from anim-fuzzy.css */
+.is-working .nx-mascot--fuzzy-circle.nx-mascot--orb,
+.nx-mascot--fuzzy-circle.nx-mascot--orb.is-working {
+  overflow: visible !important;
+  animation: orb-shell-3d 3.0s ease-in-out infinite !important;
+}
+
+.is-working .nx-mascot--orb .nx-orb-aura,
+.nx-mascot--orb.is-working .nx-orb-aura {
+  filter: blur(7px);
+  animation: orb-aura-pulse 3.0s ease-in-out infinite !important;
+}
+
+.is-working .nx-mascot--orb .nx-orb-sphere,
+.nx-mascot--orb.is-working .nx-orb-sphere {
+  animation: orb-sphere-tilt 3.0s cubic-bezier(0.4, 0, 0.2, 1) infinite !important;
+}
+
+.is-working .nx-mascot--orb .nx-orb-core,
+.nx-mascot--orb.is-working .nx-orb-core {
+  filter: blur(2.6px);
+  animation: orb-core-energy 3.0s ease-in-out infinite !important;
+}
+
+/* Counter-rotating inner plasma layers */
+.is-working .nx-mascot--orb .nx-orb-plasma-a,
+.nx-mascot--orb.is-working .nx-orb-plasma-a {
+  animation: orb-plasma-ccw 3.0s linear infinite !important;
+}
+
+.is-working .nx-mascot--orb .nx-orb-plasma-b,
+.nx-mascot--orb.is-working .nx-orb-plasma-b {
+  animation: orb-plasma-cw 3.0s linear infinite !important;
+}
+
+/* Three independent luminous orbital rings */
+.is-working .nx-mascot--orb .nx-orb-ring-1,
+.nx-mascot--orb.is-working .nx-orb-ring-1 {
+  animation: orb-ring-1 3.0s cubic-bezier(0.38, 0, 0.24, 1) infinite !important;
+}
+
+.is-working .nx-mascot--orb .nx-orb-ring-2,
+.nx-mascot--orb.is-working .nx-orb-ring-2 {
+  animation: orb-ring-2 3.0s cubic-bezier(0.38, 0, 0.24, 1) infinite !important;
+}
+
+.is-working .nx-mascot--orb .nx-orb-ring-3,
+.nx-mascot--orb.is-working .nx-orb-ring-3 {
+  animation: orb-ring-3 3.0s cubic-bezier(0.38, 0, 0.24, 1) infinite !important;
+}
+
+/* Specular crystal highlight sweep */
+.is-working .nx-mascot--orb .nx-orb-sheen,
+.nx-mascot--orb.is-working .nx-orb-sheen {
+  animation: orb-sheen-sweep 3.0s ease-in-out infinite !important;
+}
+
+/* Supernova flash, horizontal flare & expanding energy wave */
+.is-working .nx-mascot--orb .nx-orb-flash,
+.nx-mascot--orb.is-working .nx-orb-flash {
+  animation: orb-supernova-flash 3.0s ease-out infinite !important;
+}
+
+.is-working .nx-mascot--orb .nx-orb-flare,
+.nx-mascot--orb.is-working .nx-orb-flare {
+  animation: orb-supernova-flare 3.0s ease-out infinite !important;
+}
+
+.is-working .nx-mascot--orb .nx-orb-wave,
+.nx-mascot--orb.is-working .nx-orb-wave {
+  animation: orb-shockwave 3.0s ease-out infinite !important;
+}
+
+/* Radial energy particles burst outward on Supernova */
+.is-working .nx-mascot--orb .nx-orb-spark-s1,
+.nx-mascot--orb.is-working .nx-orb-spark-s1 { animation: orb-spark-burst 3.0s cubic-bezier(0.16, 0.84, 0.32, 1) 0.00s infinite !important; }
+.is-working .nx-mascot--orb .nx-orb-spark-s2,
+.nx-mascot--orb.is-working .nx-orb-spark-s2 { animation: orb-spark-burst 3.0s cubic-bezier(0.16, 0.84, 0.32, 1) 0.03s infinite !important; }
+.is-working .nx-mascot--orb .nx-orb-spark-s3,
+.nx-mascot--orb.is-working .nx-orb-spark-s3 { animation: orb-spark-burst 3.0s cubic-bezier(0.16, 0.84, 0.32, 1) 0.01s infinite !important; }
+.is-working .nx-mascot--orb .nx-orb-spark-s4,
+.nx-mascot--orb.is-working .nx-orb-spark-s4 { animation: orb-spark-burst 3.0s cubic-bezier(0.16, 0.84, 0.32, 1) 0.05s infinite !important; }
+.is-working .nx-mascot--orb .nx-orb-spark-s5,
+.nx-mascot--orb.is-working .nx-orb-spark-s5 { animation: orb-spark-burst 3.0s cubic-bezier(0.16, 0.84, 0.32, 1) 0.02s infinite !important; }
+.is-working .nx-mascot--orb .nx-orb-spark-s6,
+.nx-mascot--orb.is-working .nx-orb-spark-s6 { animation: orb-spark-burst 3.0s cubic-bezier(0.16, 0.84, 0.32, 1) 0.04s infinite !important; }
+.is-working .nx-mascot--orb .nx-orb-spark-s7,
+.nx-mascot--orb.is-working .nx-orb-spark-s7 { animation: orb-spark-burst 3.0s cubic-bezier(0.16, 0.84, 0.32, 1) 0.01s infinite !important; }
+.is-working .nx-mascot--orb .nx-orb-spark-s8,
+.nx-mascot--orb.is-working .nx-orb-spark-s8 { animation: orb-spark-burst 3.0s cubic-bezier(0.16, 0.84, 0.32, 1) 0.03s infinite !important; }
+.is-working .nx-mascot--orb .nx-orb-spark-s9,
+.nx-mascot--orb.is-working .nx-orb-spark-s9 { animation: orb-spark-burst 3.0s cubic-bezier(0.16, 0.84, 0.32, 1) 0.06s infinite !important; }
+.is-working .nx-mascot--orb .nx-orb-spark-s10,
+.nx-mascot--orb.is-working .nx-orb-spark-s10 { animation: orb-spark-burst 3.0s cubic-bezier(0.16, 0.84, 0.32, 1) 0.02s infinite !important; }
+
+/* Completed / Failed state preservation */
+.is-completed .nx-mascot--orb {
+  filter: drop-shadow(0 0 6px rgba(52, 211, 153, 0.85)) !important;
+}
+.is-failed .nx-mascot--orb {
+  filter: drop-shadow(0 0 6px rgba(248, 113, 113, 0.9)) !important;
+}
+
+/* =========================================================
+   PHASE 1 (0–18%): CHARGING
+   PHASE 2 (18–46%): MAGNETIC ROTATION
+   PHASE 3 (46–68%): SUPERNOVA
+   PHASE 4 (68–100%): STABILIZATION
+   ========================================================= */
+
+@keyframes orb-shell-3d {
+  0%, 100% {
+    filter: drop-shadow(0 0 3px var(--orb-cyan)) brightness(1);
+  }
+  12% {
+    filter: drop-shadow(0 0 7px var(--orb-cyan)) brightness(1.18);
+  }
+  36% {
+    filter: drop-shadow(0 0 10px var(--orb-cyan)) drop-shadow(0 0 16px var(--orb-violet)) brightness(1.26);
+  }
+  50% {
+    filter: brightness(1.75) drop-shadow(0 0 14px var(--orb-ice)) drop-shadow(0 0 24px var(--orb-cyan));
+  }
+  58% {
+    filter: brightness(1.48) drop-shadow(0 0 12px var(--orb-cyan)) drop-shadow(0 0 20px var(--orb-violet));
+  }
+  78% {
+    filter: drop-shadow(0 0 6px var(--orb-cyan)) brightness(1.12);
+  }
+}
+
+@keyframes orb-sphere-tilt {
+  0%, 100% {
+    transform: perspective(160px) scale(0.96) rotateY(0deg) rotateX(0deg);
+  }
+  14% {
+    transform: perspective(160px) scale(1.03) rotateY(-6deg) rotateX(4deg);
+  }
+  32% {
+    transform: perspective(160px) scale(1.04) rotateY(14deg) rotateX(-6deg);
+  }
+  44% {
+    transform: perspective(160px) scale(0.98) rotateY(-12deg) rotateX(8deg);
+  }
+  50% {
+    transform: perspective(160px) scale(1.14) rotateY(0deg) rotateX(0deg);
+  }
+  60% {
+    transform: perspective(160px) scale(1.07) rotateY(10deg) rotateX(-5deg);
+  }
+  80% {
+    transform: perspective(160px) scale(0.99) rotateY(-4deg) rotateX(2deg);
+  }
+}
+
+@keyframes orb-aura-pulse {
+  0%, 100% { opacity: 0.28; transform: scale(0.88); }
+  14% { opacity: 0.68; transform: scale(1.08); }
+  38% { opacity: 0.78; transform: scale(1.16); }
+  51% { opacity: 1; transform: scale(1.42); }
+  68% { opacity: 0.56; transform: scale(1.12); }
+  88% { opacity: 0.34; transform: scale(0.94); }
+}
+
+@keyframes orb-core-energy {
+  0%, 100% { opacity: 0.52; transform: scale(0.84); }
+  14% { opacity: 0.88; transform: scale(1.05); }
+  38% { opacity: 0.94; transform: scale(1.12); }
+  50% { opacity: 1; transform: scale(1.38); }
+  62% { opacity: 0.9; transform: scale(1.16); }
+  82% { opacity: 0.62; transform: scale(0.92); }
+}
+
+@keyframes orb-plasma-ccw {
+  0% { transform: rotate(0deg) scale(0.96); opacity: 0.62; }
+  18% { transform: rotate(-72deg) scale(1.06); opacity: 0.96; }
+  50% { transform: rotate(-200deg) scale(1.18); opacity: 1; }
+  76% { transform: rotate(-290deg) scale(1.02); opacity: 0.82; }
+  100% { transform: rotate(-360deg) scale(0.96); opacity: 0.62; }
+}
+
+@keyframes orb-plasma-cw {
+  0% { transform: rotate(0deg) scale(0.94); opacity: 0.45; }
+  20% { transform: rotate(84deg) scale(1.05); opacity: 0.92; }
+  50% { transform: rotate(210deg) scale(1.15); opacity: 1; }
+  78% { transform: rotate(300deg) scale(1.0); opacity: 0.72; }
+  100% { transform: rotate(360deg) scale(0.94); opacity: 0.45; }
+}
+
+/* Orbital Ring 1 — Steep diagonal cyan-to-violet */
+@keyframes orb-ring-1 {
+  0%, 100% { transform: rotate(-32deg) scale(0.92); opacity: 0.28; }
+  16% { transform: rotate(-18deg) scale(1.0); opacity: 0.88; }
+  38% { transform: rotate(36deg) scale(1.06); opacity: 1; }
+  51% { transform: rotate(48deg) scale(1.26); opacity: 1; }
+  66% { transform: rotate(56deg) scale(1.08); opacity: 0.82; }
+  84% { transform: rotate(12deg) scale(0.96); opacity: 0.44; }
+}
+
+/* Orbital Ring 2 — Counter-tilted violet-to-ice */
+@keyframes orb-ring-2 {
+  0%, 100% { transform: rotate(38deg) scale(0.9); opacity: 0.22; }
+  18% { transform: rotate(22deg) scale(1.02); opacity: 0.86; }
+  40% { transform: rotate(-36deg) scale(1.07); opacity: 0.98; }
+  51% { transform: rotate(-52deg) scale(1.28); opacity: 1; }
+  68% { transform: rotate(-60deg) scale(1.06); opacity: 0.78; }
+  86% { transform: rotate(-14deg) scale(0.94); opacity: 0.36; }
+}
+
+/* Orbital Ring 3 — Wide near-equatorial magnetic ring */
+@keyframes orb-ring-3 {
+  0%, 100% { transform: rotate(-6deg) scale(0.94); opacity: 0.16; }
+  20% { transform: rotate(6deg) scale(1.02); opacity: 0.82; }
+  42% { transform: rotate(-14deg) scale(1.08); opacity: 0.98; }
+  51% { transform: rotate(-2deg) scale(1.3); opacity: 1; }
+  68% { transform: rotate(10deg) scale(1.06); opacity: 0.74; }
+  88% { transform: rotate(-4deg) scale(0.96); opacity: 0.26; }
+}
+
+@keyframes orb-sheen-sweep {
+  0%, 6% { opacity: 0; transform: translateX(-64px) rotate(-24deg); }
+  20% { opacity: 0.86; }
+  36% { opacity: 0.35; transform: translateX(62px) rotate(-24deg); }
+  52%, 70% { opacity: 0; transform: translateX(-64px) rotate(-24deg); }
+  82% { opacity: 0.72; }
+  96%, 100% { opacity: 0; transform: translateX(66px) rotate(-24deg); }
+}
+
+@keyframes orb-supernova-flash {
+  0%, 44% { opacity: 0; transform: scale(0.35); }
+  50% { opacity: 0.98; transform: scale(1.24); }
+  56% { opacity: 0.72; transform: scale(1.42); }
+  66%, 100% { opacity: 0; transform: scale(1.58); }
+}
+
+@keyframes orb-supernova-flare {
+  0%, 45% { opacity: 0; transform: scaleX(0.25) scaleY(0.5); }
+  50% { opacity: 0.95; transform: scaleX(1.18) scaleY(1.2); }
+  60% { opacity: 0.45; transform: scaleX(1.35) scaleY(0.6); }
+  68%, 100% { opacity: 0; transform: scaleX(1.45) scaleY(0.2); }
+}
+
+@keyframes orb-shockwave {
+  0%, 46% { opacity: 0; transform: scale(0.65); stroke-width: 4.4px; }
+  51% { opacity: 0.98; transform: scale(0.95); stroke-width: 3.6px; }
+  68%, 100% { opacity: 0; transform: scale(1.92); stroke-width: 0.8px; }
+}
+
+@keyframes orb-spark-burst {
+  0%, 48% { opacity: 0; transform: translate(0, 0) scale(0.4); }
+  53% { opacity: 1; transform: translate(calc(var(--dx) * 0.25), calc(var(--dy) * 0.25)) scale(1.15); }
+  74% { opacity: 0.92; transform: translate(var(--dx), var(--dy)) scale(0.85); }
+  92%, 100% { opacity: 0; transform: translate(calc(var(--dx) * 1.25), calc(var(--dy) * 1.25)) scale(0.25); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .is-working .nx-mascot--fuzzy-circle.nx-mascot--orb,
+  .nx-mascot--fuzzy-circle.nx-mascot--orb.is-working {
+    animation-duration: 5.0s !important;
+  }
+}

@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self';" />
+    <title>NEXUS AI Control Frame</title>
+    <link rel="stylesheet" href="overlay-frame.css" />
+  </head>
+  <body>
+    <div id="screen-border" class="screen-border hidden" aria-hidden="true"></div>
+    <div id="annotations-layer" class="annotations-layer" aria-hidden="true"></div>
+    <div id="ai-cursor" class="ai-cursor hidden" aria-hidden="true">
+      <div class="cursor-ring"></div>
+      <div class="cursor-dot"></div>
+      <span class="cursor-badge">NEXUS AI</span>
+    </div>
+    <script src="overlayAnnotations.js"></script>
+    <script src="overlay-frame.js"></script>
+  </body>
+</html>

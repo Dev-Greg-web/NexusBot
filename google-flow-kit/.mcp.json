@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "google-flow": {
+      "command": "python3",
+      "args": ["tools/mcp_server.py"]
+    }
+  }
+}

@@ -1,0 +1,52 @@
+appId: com.nexus.desktop
+productName: NEXUS
+copyright: Copyright © 2026 NEXUS
+
+directories:
+  output: release
+  buildResources: apps/desktop/assets
+
+files:
+  - "dist/**/*"
+  - "dist-server/**/*"
+  - "apps/desktop/**/*"
+  - "scripts/*.py"
+  - "scripts/artifact_themes.json"
+  - "package.json"
+  - "!data/**"
+  - "!.env"
+  - "!.env.*"
+  - "!.nexus-secrets.enc.json"
+  - "!.nexus-master.key"
+  - "!.nexus-router-settings.json"
+  - "!.nexus-companion.token"
+  - "!tests/**"
+  - "!tmp/**"
+  - "!docs/**"
+  - "!reports/**"
+  - "!*.zip"
+  - "!**/*.zip"
+  - "!**/*.log"
+  - "!**/chrome-profile/**"
+  - "!node_modules/.cache/**"
+
+extraMetadata:
+  main: apps/desktop/packagedMain.cjs
+
+asar: false
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: apps/desktop/assets/icon.ico
+  artifactName: "${productName}-Setup-${version}.${ext}"
+
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: NEXUS
+  deleteAppDataOnUninstall: false

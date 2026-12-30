@@ -1,0 +1,26 @@
+node_modules
+dist
+dist-server
+release/
+.env
+.env.*
+!.env.example
+.env.local
+.nexus-secrets.enc.json
+.nexus-master.key
+.nexus-router-settings.json
+.nexus-companion.token
+data/
+*.log
+
+data/chrome-profile/
+data/owner-voiceprint.json
+
+# Large local AI models & binaries (not for Git)
+models/
+tools/whisper/
+tools/piper/
+tmp/
+/vite
+*.zip
+

@@ -1,0 +1,37 @@
+services:
+  - type: web
+    name: nexus-bot
+    runtime: docker
+    plan: free
+    region: frankfurt
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NEXUS_RUNTIME_MODE
+        value: cloud
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: NEXUS_ADMIN_PASSWORD
+        sync: false
+      - key: NEXUS_API_TOKEN
+        sync: false
+      - key: NEXUS_ALLOWED_ORIGINS
+        sync: false
+      - key: NEXUS_CRON_SECRET
+        sync: false
+      - key: R2_ACCOUNT_ID
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET_NAME
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false

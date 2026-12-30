@@ -1,0 +1,116 @@
+/* PHANTOM — 4-phase spectral 3D Ghost WORKING animation (3.0s seamless loop) */
+.nx-ghost-flash, .nx-ghost-ring, .nx-ghost-trail, .nx-ghost-pt, .nx-ghost-wave, .nx-ghost-sheen {
+  opacity: 0;
+  pointer-events: none;
+}
+.nx-ghost-aura { opacity: 0.22; transform-origin: 50% 50%; pointer-events: none; }
+.nx-ghost-flash, .nx-ghost-ring { transform-origin: 50px 52px; }
+.nx-ghost-trail-l { transform-origin: 28px 74px; }
+.nx-ghost-trail-r { transform-origin: 72px 74px; }
+.nx-ghost-trail-c { transform-origin: 50px 82px; }
+
+.is-working .nx-mascot--ghost, .nx-mascot--ghost.is-working {
+  overflow: visible !important;
+  transform-origin: 50% 62%;
+  animation: phantom-body 3.0s cubic-bezier(0.42, 0, 0.26, 1) infinite !important;
+}
+.is-working .nx-mascot--ghost .nx-ghost-aura, .nx-mascot--ghost.is-working .nx-ghost-aura {
+  filter: blur(8px);
+  animation: phantom-aura 3.0s ease-in-out infinite !important;
+}
+.is-working .nx-mascot--ghost .nx-ghost-flash, .nx-mascot--ghost.is-working .nx-ghost-flash {
+  animation: phantom-flash 3.0s ease-out infinite !important;
+}
+.is-working .nx-mascot--ghost .nx-ghost-ring, .nx-mascot--ghost.is-working .nx-ghost-ring {
+  animation: phantom-ring 3.0s ease-out infinite !important;
+}
+.is-working .nx-mascot--ghost .nx-ghost-wave, .nx-mascot--ghost.is-working .nx-ghost-wave {
+  animation: phantom-wave 3.0s ease-in-out infinite !important;
+}
+.is-working .nx-mascot--ghost .nx-ghost-sheen, .nx-mascot--ghost.is-working .nx-ghost-sheen {
+  animation: phantom-sheen 3.0s ease-in-out infinite !important;
+}
+.is-working .nx-mascot--ghost .nx-ghost-core, .nx-mascot--ghost.is-working .nx-ghost-core {
+  filter: blur(5px);
+  animation: phantom-core 3.0s ease-in-out infinite !important;
+}
+.is-working .nx-mascot--ghost .nx-ghost-trail-l, .nx-mascot--ghost.is-working .nx-ghost-trail-l {
+  animation: phantom-trail-l 3.0s ease-in-out infinite !important;
+}
+.is-working .nx-mascot--ghost .nx-ghost-trail-r, .nx-mascot--ghost.is-working .nx-ghost-trail-r {
+  animation: phantom-trail-r 3.0s ease-in-out infinite !important;
+}
+.is-working .nx-mascot--ghost .nx-ghost-trail-c, .nx-mascot--ghost.is-working .nx-ghost-trail-c {
+  animation: phantom-trail-c 3.0s ease-in-out infinite !important;
+}
+.is-working .nx-mascot--ghost .nx-ghost-pt-1, .nx-mascot--ghost.is-working .nx-ghost-pt-1 { animation: phantom-pt-1 3.0s ease-out infinite !important; }
+.is-working .nx-mascot--ghost .nx-ghost-pt-2, .nx-mascot--ghost.is-working .nx-ghost-pt-2 { animation: phantom-pt-2 3.0s ease-out infinite !important; }
+.is-working .nx-mascot--ghost .nx-ghost-pt-3, .nx-mascot--ghost.is-working .nx-ghost-pt-3 { animation: phantom-pt-3 3.0s ease-out infinite !important; }
+.is-working .nx-mascot--ghost .nx-ghost-pt-4, .nx-mascot--ghost.is-working .nx-ghost-pt-4 { animation: phantom-pt-4 3.0s ease-out infinite !important; }
+
+/* PHASE 1 (0-20%): Materialization | PHASE 2 (20-50%): Surge | PHASE 3 (50-75%): Burst | PHASE 4 (75-100%): Reformation */
+@keyframes phantom-body {
+  0%, 100% { transform: perspective(160px) scale(0.96, 1.02) rotateY(0deg); filter: drop-shadow(0 0 4px var(--mascot-color)); }
+  8% { transform: perspective(160px) scale(1.12, 0.92) rotateY(0deg); filter: brightness(1.38) drop-shadow(0 0 12px var(--ghost-ice)); }
+  22% { transform: perspective(160px) scale(1.02, 1.04) translateY(-3px) rotateY(-4deg); filter: brightness(1.18) drop-shadow(0 0 8px var(--mascot-color)); }
+  40% { transform: perspective(160px) scale(0.96, 1.08) translateY(-4px) rotateY(6deg) skewX(-3deg); filter: brightness(1.22) drop-shadow(0 0 10px var(--mascot-color)); }
+  54% { transform: perspective(160px) scale(1.1, 0.94) rotateY(-28deg) rotateX(10deg) skewX(-8deg); filter: brightness(1.5) drop-shadow(0 0 14px var(--ghost-ice)) drop-shadow(0 0 22px var(--mascot-color)); }
+  64% { transform: perspective(160px) scale(1.06, 1.06) rotateY(18deg) rotateX(-6deg) skewX(4deg); filter: brightness(1.32) drop-shadow(0 0 12px var(--mascot-color)); }
+  80% { transform: perspective(160px) scale(1.0, 1.01) translateY(-1px) rotateY(-3deg); filter: brightness(1.12) drop-shadow(0 0 7px var(--mascot-color)); }
+}
+@keyframes phantom-aura {
+  0%, 100% { opacity: 0.28; transform: scale(0.9); }
+  10% { opacity: 0.92; transform: scale(1.24); }
+  42% { opacity: 0.56; transform: scale(1.08); }
+  56% { opacity: 0.98; transform: scale(1.34); }
+  82% { opacity: 0.4; transform: scale(1.02); }
+}
+@keyframes phantom-flash {
+  0% { opacity: 0.95; transform: scale(0.35); }
+  12% { opacity: 0.72; transform: scale(1.22); }
+  22%, 48% { opacity: 0; transform: scale(1.4); }
+  54% { opacity: 0.88; transform: scale(1.12); }
+  68%, 100% { opacity: 0; transform: scale(1.5); }
+}
+@keyframes phantom-ring {
+  0%, 49% { opacity: 0; transform: scale(0.5); }
+  55% { opacity: 0.96; transform: scale(0.9); }
+  74%, 100% { opacity: 0; transform: scale(2.15); }
+}
+@keyframes phantom-wave {
+  0%, 18% { opacity: 0; transform: translateY(-20px); }
+  26% { opacity: 0.95; }
+  44% { opacity: 0.88; transform: translateY(96px); }
+  50%, 100% { opacity: 0; transform: translateY(108px); }
+}
+@keyframes phantom-sheen {
+  0%, 72% { opacity: 0; transform: translateX(-68px) rotate(-22deg); }
+  82% { opacity: 0.9; }
+  95%, 100% { opacity: 0; transform: translateX(76px) rotate(-22deg); }
+}
+@keyframes phantom-core {
+  0%, 100% { opacity: 0.36; transform: scale(0.92); }
+  38% { opacity: 0.88; transform: scale(1.16); }
+  56% { opacity: 0.98; transform: scale(1.25); }
+}
+@keyframes phantom-trail-l {
+  0%, 22%, 82%, 100% { opacity: 0; transform: translate(0, 0) scale(0.7); }
+  34% { opacity: 0.92; transform: translate(-10px, 6px) rotate(-14deg) scale(1.05); }
+  56% { opacity: 0.98; transform: translate(-16px, -6px) rotate(18deg) scale(1.12); }
+  70% { opacity: 0.65; transform: translate(-6px, 4px) rotate(-6deg) scale(0.92); }
+}
+@keyframes phantom-trail-r {
+  0%, 24%, 82%, 100% { opacity: 0; transform: translate(0, 0) scale(0.7); }
+  36% { opacity: 0.92; transform: translate(10px, 6px) rotate(14deg) scale(1.05); }
+  58% { opacity: 0.98; transform: translate(16px, -8px) rotate(-20deg) scale(1.12); }
+  72% { opacity: 0.65; transform: translate(6px, 4px) rotate(6deg) scale(0.92); }
+}
+@keyframes phantom-trail-c {
+  0%, 28%, 84%, 100% { opacity: 0; transform: translateY(0) scale(0.75); }
+  42% { opacity: 0.88; transform: translateY(8px) rotate(-10deg) scale(1.08); }
+  60% { opacity: 0.95; transform: translate(-6px, -2px) rotate(22deg) scale(1.16); }
+}
+@keyframes phantom-pt-1 { 0%, 50% { opacity: 0; transform: translate(0, 0) scale(0.4); } 58% { opacity: 1; } 84%, 100% { opacity: 0; transform: translate(-24px, -22px) scale(0.2); } }
+@keyframes phantom-pt-2 { 0%, 51% { opacity: 0; transform: translate(0, 0) scale(0.4); } 59% { opacity: 1; } 85%, 100% { opacity: 0; transform: translate(26px, -20px) scale(0.2); } }
+@keyframes phantom-pt-3 { 0%, 52% { opacity: 0; transform: translate(0, 0) scale(0.4); } 60% { opacity: 1; } 86%, 100% { opacity: 0; transform: translate(-22px, 20px) scale(0.2); } }
+@keyframes phantom-pt-4 { 0%, 53% { opacity: 0; transform: translate(0, 0) scale(0.4); } 61% { opacity: 1; } 87%, 100% { opacity: 0; transform: translate(24px, 22px) scale(0.2); } }

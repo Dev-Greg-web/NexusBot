@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self';" />
+    <title>NEXUS Agent Completed</title>
+    <link rel="stylesheet" href="completion-toast.css" />
+  </head>
+  <body>
+    <div id="toast-card" class="toast-card hidden" role="status" aria-live="polite">
+      <button id="toast-main" class="toast-main" type="button" title="Kliknij, aby przejść do agenta">
+        <span class="toast-check" aria-hidden="true">✓</span>
+        <span class="toast-text">
+          <span class="toast-title"><strong id="toast-agent">Agent</strong> skończył pracę</span>
+          <span id="toast-sub" class="toast-sub"></span>
+        </span>
+      </button>
+      <div class="toast-actions">
+        <span id="toast-hotkey" class="toast-hotkey hidden">Ctrl+Shift+O</span>
+        <button id="toast-term" class="toast-btn" type="button" title="Szybkie polecenie (Terminal)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+        </button>
+        <button id="toast-open" class="toast-btn is-primary" type="button" title="Przejdź do agenta (localhost)">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+        </button>
+        <button id="toast-close" class="toast-btn" type="button" title="Zamknij">✕</button>
+      </div>
+    </div>
+    <script src="completion-toast.js"></script>
+  </body>
+</html>
