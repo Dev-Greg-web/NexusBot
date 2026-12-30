@@ -58,6 +58,7 @@ async function startBundledBackend(opts) {
   const port = await pickFreePort(preferredPort);
   const dataDir = path.join(userDataDir, 'data');
   const mediaDir = path.join(dataDir, 'media');
+  const tokenPath = path.join(dataDir, 'companion.token');
   fs.mkdirSync(mediaDir, { recursive: true });
 
   const serverEntry = resolveServerEntry(appRoot);
@@ -71,6 +72,7 @@ async function startBundledBackend(opts) {
     NEXUS_DATA_DIR: dataDir,
     NEXUS_DB_PATH: path.join(dataDir, 'nexus.db'),
     NEXUS_MEDIA_DIR: mediaDir,
+    NEXUS_COMPANION_TOKEN_PATH: tokenPath,
   };
 
   const child = spawn(process.execPath, [serverEntry], {
@@ -93,7 +95,7 @@ async function startBundledBackend(opts) {
   };
 
   await waitForHealth(port);
-  return { port, child, stop, url: `http://127.0.0.1:${port}` };
+  return { port, child, stop, tokenPath, url: `http://127.0.0.1:${port}` };
 }
 
 module.exports = { startBundledBackend, pickFreePort, waitForHealth };

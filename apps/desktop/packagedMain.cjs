@@ -1,19 +1,23 @@
 'use strict';
 
-const { app, BrowserWindow, Menu, Tray, nativeImage, dialog, ipcMain } = require('electron');
+const { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, Notification, powerMonitor, screen, shell, Tray, dialog } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const { startBundledBackend } = require('./backendLauncher.cjs');
 const { createAutoUpdaterController } = require('./autoUpdater.cjs');
+const { createCompanionRuntime } = require('./companionRuntime.cjs');
 
 let mainWindow = null;
 let tray = null;
 let backendHandle = null;
+let companionRuntime = null;
 let isQuitting = false;
 let updaterController = null;
 
 const appRoot = app.isPackaged ? path.join(process.resourcesPath, 'app') : path.resolve(__dirname, '..', '..');
 const iconPath = path.join(__dirname, 'assets', process.platform === 'win32' ? 'icon.ico' : 'icon.png');
+
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
@@ -21,13 +25,14 @@ if (!gotLock) {
   process.exit(0);
 }
 
-app.on('second-instance', () => {
-  if (mainWindow) {
-    if (mainWindow.isMinimized()) mainWindow.restore();
-    mainWindow.show();
-    mainWindow.focus();
-  }
-});
+function showMainWindow() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+}
+
+app.on('second-instance', () => { showMainWindow(); });
 
 function createTray() {
   if (tray) return;
@@ -35,12 +40,13 @@ function createTray() {
   tray = new Tray(img);
   tray.setToolTip('NEXUS');
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: 'Otwórz NEXUS', click: () => { mainWindow?.show(); mainWindow?.focus(); } },
-    { label: 'Sprawdź aktualizacje', click: () => { mainWindow?.show(); mainWindow?.focus(); void updaterController?.checkForUpdates(true); } },
+    { label: 'Pokaż / Ukryj Dock', click: () => { companionRuntime?.toggleDock(); } },
+    { label: 'Otwórz NEXUS', click: () => { showMainWindow(); } },
+    { label: 'Sprawdź aktualizacje', click: () => { showMainWindow(); void updaterController?.checkForUpdates(true); } },
     { type: 'separator' },
     { label: 'Zakończ', click: () => { isQuitting = true; app.quit(); } },
   ]));
-  tray.on('double-click', () => { mainWindow?.show(); mainWindow?.focus(); });
+  tray.on('double-click', () => { showMainWindow(); });
 }
 
 function createMainWindow(url) {
@@ -80,12 +86,29 @@ app.whenReady().then(async () => {
       preferredPort: 8787,
     });
     createMainWindow(backendHandle.url);
+    companionRuntime = createCompanionRuntime({
+      app, BrowserWindow, globalShortcut, ipcMain, Notification, powerMonitor, screen, shell,
+      apiHost: '127.0.0.1',
+      apiPort: backendHandle.port,
+      tokenPath: backendHandle.tokenPath,
+      frontendBase: backendHandle.url,
+      isQuitting: () => isQuitting,
+      onOpenNexus: (href, agentId, taskId) => {
+        showMainWindow();
+        if ((agentId || taskId) && href && mainWindow && !mainWindow.isDestroyed()) {
+          void mainWindow.loadURL(href);
+        }
+      },
+    });
+    await companionRuntime.start();
     createTray();
     updaterController = createAutoUpdaterController({
       app,
       ipcMain,
       getMainWindow: () => mainWindow,
       stopBackend: () => {
+        companionRuntime?.stop();
+        companionRuntime = null;
         if (backendHandle) {
           backendHandle.stop();
           backendHandle = null;
@@ -104,6 +127,8 @@ app.whenReady().then(async () => {
 app.on('before-quit', () => {
   isQuitting = true;
   updaterController?.dispose();
+  companionRuntime?.stop();
+  companionRuntime = null;
   if (backendHandle) {
     backendHandle.stop();
     backendHandle = null;
