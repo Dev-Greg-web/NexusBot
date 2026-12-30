@@ -80,12 +80,17 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
+    const applyComputerStatus = (raw: unknown) => {
+      if (active && raw && typeof raw === 'object' && 'settings' in raw) {
+        setComputerStatus(raw as ComputerUseStatus);
+      }
+    };
     void fetchNotificationsApi(true).then((r) => { if (active) setUnreadNotifications(r.unreadCount); }).catch(() => {});
-    void fetchComputerUseStatus().then((r) => { if (active) setComputerStatus(r.status); }).catch(() => {});
+    void fetchComputerUseStatus().then((r) => applyComputerStatus(r?.status)).catch(() => {});
     const unsub = subscribeSse((data) => {
       if (data.type === 'notification.created') setUnreadNotifications((c) => c + 1);
       else if (data.type === 'notification.read') void fetchNotificationsApi(true).then((r) => { if (active) setUnreadNotifications(r.unreadCount); }).catch(() => {});
-      else if (data.type?.startsWith('computer.')) void fetchComputerUseStatus().then((r) => { if (active) setComputerStatus(r.status); }).catch(() => {});
+      else if (data.type?.startsWith('computer.')) void fetchComputerUseStatus().then((r) => applyComputerStatus(r?.status)).catch(() => {});
     });
     return () => { active = false; unsub(); };
   }, []);
@@ -194,7 +199,7 @@ export default function App() {
       .catch(() => showToast('Model changed locally, failed to sync to backend.'));
   }, [selectedBot, setBots, showToast]);
 
-  const showComputerBanner = Boolean(computerStatus && (computerStatus.settings.mode === 'full_autonomous' || computerStatus.controllingAgentName || computerStatus.paused || computerStatus.emergencyStopped));
+  const showComputerBanner = Boolean(computerStatus && typeof computerStatus === 'object' && (computerStatus.settings?.mode === 'full_autonomous' || computerStatus.controllingAgentName || computerStatus.paused || computerStatus.emergencyStopped));
   const toggleTheme = useCallback(() => setTheme((t) => (t === 'dark' ? 'light' : 'dark')), []);
 
   if (authRequired) {

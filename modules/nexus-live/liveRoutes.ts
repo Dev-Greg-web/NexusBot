@@ -38,11 +38,13 @@ export async function handleLiveRoutes(
   if (!path.startsWith('/api/live/')) return false;
   const manager = deps.sessionManager ?? liveSessionManager;
 
-  const isRead = method === 'GET';
-  const auth = isRead ? authorizeReadRequest(req) : authorizeStateChangingRequest(req);
-  if (!auth.ok) {
-    sendJson(res, auth.status, { error: auth.error });
-    return true;
+  if (!getRuntimeConfig().isCloud) {
+    const isRead = method === 'GET';
+    const auth = isRead ? authorizeReadRequest(req) : authorizeStateChangingRequest(req);
+    if (!auth.ok) {
+      sendJson(res, auth.status, { error: auth.error });
+      return true;
+    }
   }
 
   if (method === 'GET' && path === '/api/live/status') {

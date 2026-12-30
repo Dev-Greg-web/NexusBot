@@ -32,7 +32,7 @@ export function ComputerUseBanner({ status, onStatusChange, onOpenPanel }: Compu
             ? 'STOPPED · ALL AGENTS BLOCKED'
             : status.paused
               ? 'PAUSED'
-              : status.settings.mode === 'full_autonomous'
+              : status.settings?.mode === 'full_autonomous'
                 ? 'FULL AUTONOMOUS'
                 : 'COMPUTER USE'}
         </span>

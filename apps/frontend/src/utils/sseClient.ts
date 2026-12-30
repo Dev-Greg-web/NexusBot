@@ -79,7 +79,7 @@ function connect(): void {
   const openStream = () => {
     if (eventSource || subscribers.size === 0) return;
     const url = lastSeq > 0 ? `/api/stream?sinceSeq=${lastSeq}` : '/api/stream';
-    const es = new EventSource(url);
+    const es = new EventSource(url, { withCredentials: true });
     eventSource = es;
 
     es.onopen = () => {
