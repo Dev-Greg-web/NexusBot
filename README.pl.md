@@ -13,6 +13,10 @@
 
 ## Demo (15 s skrót)
 
+> **Informacja o Windows Defender / SmartScreen:**  
+> Instalator `NEXUS-Setup-0.1.0.exe` nie posiada płatnego certyfikatu podpisu cyfrowego (*code-signing*), dlatego Windows SmartScreen może wyświetlić komunikat *„System Windows ochronił ten komputer / Nieznany wydawca”*.  
+> Jeśli plik pochodzi prosto z oficjalnej zakładki [Releases](https://github.com/Dev-Greg-web/NexusBot/releases) w tym repozytorium, kliknij **Więcej informacji → Uruchom mimo to** (albo zbuduj go samodzielnie z kodu poleceniem `npm run build:exe`).
+
 ![NEXUS 15-sekundowe demo promocyjne](docs/assets/nexus-demo-promo-15s.gif)
 
 🎬 **Pełne nagranie 51 s:** [`docs/assets/nexus-demo.webm`](docs/assets/nexus-demo.webm) · Wersja MP4 (X/Reddit/LinkedIn): [`docs/assets/nexus-demo-promo-15s.mp4`](docs/assets/nexus-demo-promo-15s.mp4)

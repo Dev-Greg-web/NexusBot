@@ -11,6 +11,10 @@
 
 ---
 
+> **Note about Windows SmartScreen / Defender:**  
+> `NEXUS-Setup-0.1.0.exe` is an unsigned indie build (no paid EV code-signing certificate yet), so Windows Defender SmartScreen may display *"Windows protected your PC / Unknown publisher"*.  
+> If you downloaded the installer directly from this repository's [Releases](https://github.com/Dev-Greg-web/NexusBot/releases) page, click **More info → Run anyway** — or inspect the source code and build it yourself with `npm run build:exe`.
+
 ## Demo (15s Highlight)
 
 ![NEXUS 15-second promo demo](docs/assets/nexus-demo-promo-15s.gif)

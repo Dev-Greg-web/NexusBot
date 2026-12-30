@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AlertCircle, Brain, Cpu, Layers, Plug, RefreshCw, Route, SlidersHorizontal, X } from 'lucide-react';
+import { AlertCircle, Brain, Cpu, FileUp, Layers, Plug, RefreshCw, Route, SlidersHorizontal, X } from 'lucide-react';
 import type { CatalogModel, ProviderId, ProviderStatus } from '../../types/ai';
 import {
   connectProvider,
@@ -11,6 +11,7 @@ import {
 import { ModelCatalog } from '../ai/ModelCatalog';
 import { AgentMemoryTab } from './AgentMemoryTab';
 import { DockSettingsTab } from './DockSettingsTab';
+import { EnvImportModal } from './EnvImportModal';
 import { ProviderCard } from './ProviderCard';
 import { SmartRouterTab } from './SmartRouterTab';
 import { ConnectorsTab } from './ConnectorsTab';
@@ -28,6 +29,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
   const [models, setModels] = useState<CatalogModel[]>([]);
   const [loading, setLoading] = useState(false);
   const [modelsLoading, setModelsLoading] = useState(false);
+  const [isEnvImportOpen, setIsEnvImportOpen] = useState(false);
   const [backendError, setBackendError] = useState<string | null>(null);
 
   const loadStatus = useCallback(async () => {
@@ -138,17 +140,27 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
           <div className="nx-scroll flex-1 overflow-y-auto p-5">
             {tab === 'providers' && (
               <div className="space-y-4">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <h3 className="text-[13.5px] font-semibold text-[var(--nx-text)]">AI Providers</h3>
-                  <button
-                    type="button"
-                    onClick={loadStatus}
-                    disabled={loading}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--nx-border)] bg-[var(--nx-surface)] px-2.5 text-[12px] font-medium text-[var(--nx-text-secondary)] hover:border-[var(--nx-border-strong)] disabled:opacity-50 cursor-pointer"
-                  >
-                    <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-                    Refresh
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setIsEnvImportOpen(true)}
+                      className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#3B82F6]/40 bg-[#3B82F6]/10 px-2.5 text-[12px] font-medium text-[#60A5FA] hover:bg-[#3B82F6]/20 cursor-pointer"
+                    >
+                      <FileUp className="h-3.5 w-3.5" />
+                      Importuj .env
+                    </button>
+                    <button
+                      type="button"
+                      onClick={loadStatus}
+                      disabled={loading}
+                      className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--nx-border)] bg-[var(--nx-surface)] px-2.5 text-[12px] font-medium text-[var(--nx-text-secondary)] hover:border-[var(--nx-border-strong)] disabled:opacity-50 cursor-pointer"
+                    >
+                      <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+                      Refresh
+                    </button>
+                  </div>
                 </div>
 
                 {backendError && (
@@ -197,6 +209,15 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
           </div>
         </div>
       </div>
+      <EnvImportModal
+        isOpen={isEnvImportOpen}
+        onClose={() => setIsEnvImportOpen(false)}
+        onImported={(nextProviders) => {
+          if (nextProviders) setProviders(nextProviders);
+          else void loadStatus();
+          void loadModels();
+        }}
+      />
     </div>
   );
 }

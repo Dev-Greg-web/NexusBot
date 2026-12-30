@@ -87,6 +87,38 @@ export async function testProviderKey(provider: ProviderId, keyId: string): Prom
   return parseJson(res);
 }
 
+export interface EnvImportKeyPreview {
+  provider: 'gemini' | 'openrouter' | 'groq';
+  sourceVar: string;
+  label: string;
+  last4: string;
+  maskedKey: string;
+  isDuplicate: boolean;
+  added: boolean;
+}
+
+export interface EnvImportResult {
+  ok: boolean;
+  dryRun: boolean;
+  cloudMode: boolean;
+  warning?: string;
+  summary: Record<'gemini' | 'openrouter' | 'groq', { total: number; newCount: number; duplicateCount: number }>;
+  keys: EnvImportKeyPreview[];
+  detectedInfoVars: string[];
+  addedCount: number;
+  skippedCount: number;
+  providers?: ProviderStatus[];
+}
+
+export async function importEnvKeysApi(content: string, dryRun: boolean): Promise<EnvImportResult> {
+  const res = await apiFetch('/api/providers/import-env', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ content, dryRun }),
+  });
+  return parseJson(res);
+}
+
 export async function fetchModelsCatalog(): Promise<{
   models: CatalogModel[];
   errors: Record<string, string>;

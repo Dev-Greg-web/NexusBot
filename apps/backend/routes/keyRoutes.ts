@@ -4,6 +4,7 @@ import { testGeminiConnection } from '../../../shared/providers/gemini.ts';
 import { testGroqConnection } from '../../../shared/providers/groq.ts';
 import { testOllamaConnection } from '../../../shared/providers/ollama.ts';
 import { testOpenRouterConnection } from '../../../shared/providers/openrouter.ts';
+import { importEnvKeys } from '../../../shared/security/envKeyImporter.ts';
 import {
   addApiKey,
   deleteApiKey,
@@ -30,6 +31,24 @@ export async function handleKeyRoutes(
   sendJson: SendJson,
   buildProvidersStatus: () => Promise<ProviderStatus[]>,
 ): Promise<boolean> {
+  if (method === 'POST' && path === '/api/providers/import-env') {
+    const body = await readJsonBody(req);
+    const content = typeof body.content === 'string' ? body.content : '';
+    if (!content.trim()) {
+      sendJson(res, 400, { error: 'Brak zawartości pliku .env do zaimportowania.' });
+      return true;
+    }
+    if (content.length > 100_000) {
+      sendJson(res, 400, { error: 'Plik .env jest za duży (maks. 100 KB).' });
+      return true;
+    }
+    const dryRun = body.dryRun !== false;
+    const result = await importEnvKeys(content, { dryRun });
+    const providers = dryRun ? undefined : await buildProvidersStatus();
+    sendJson(res, 200, providers ? { ...result, providers } : result);
+    return true;
+  }
+
   const listMatch = path.match(/^\/api\/providers\/([^/]+)\/keys$/);
   if (listMatch) {
     const provider = listMatch[1];
