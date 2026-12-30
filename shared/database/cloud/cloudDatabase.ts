@@ -4,16 +4,26 @@ import { PgMediaVaultRepository, PgStudyGuideRepository, PgUsageRepository } fro
 import { PgPersistentMissionRepo } from './pgPersistentMissionRepo.ts';
 import { runCloudMigrationsIfNeeded } from './pgMigrations.ts';
 import { closePostgresPool, getPostgresPool, pingPostgres } from './pgPool.ts';
+import { seedCloudStarterDataIfEmpty } from './pgStarterSeed.ts';
 
 export function isCloudPostgresActive(env: NodeJS.ProcessEnv = process.env): boolean {
   return getRuntimeConfig(env).usePostgres;
 }
 
-export async function initCloudDatabaseIfNeeded(): Promise<{ active: boolean; schemaVersion?: number; applied?: number[] }> {
+export async function initCloudDatabaseIfNeeded(): Promise<{
+  active: boolean;
+  schemaVersion?: number;
+  applied?: number[];
+  seeded?: { seededAgents: number; seededWorkflows: number };
+}> {
   if (!isCloudPostgresActive()) return { active: false };
   const pool = getPostgresPool();
   const result = await runCloudMigrationsIfNeeded(pool);
-  return { active: true, ...result };
+  const seeded = await seedCloudStarterDataIfEmpty(pool);
+  if (seeded.seededAgents > 0 || seeded.seededWorkflows > 0) {
+    console.log(`[nexus-cloud-seed] Seeded ${seeded.seededAgents} starter agents and ${seeded.seededWorkflows} starter workflow(s).`);
+  }
+  return { active: true, ...result, seeded };
 }
 
 export function getPgRepos() {
