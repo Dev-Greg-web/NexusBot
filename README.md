@@ -62,6 +62,9 @@ npm run dev:all
 - **Visual Workflows DAG:** `Trigger`, `Agent`, `Document PDF/DOCX/XLSX`, `Quiz / Fiszki`, `Condition / llm_judge`, and `Output / Vault` nodes with multi-add/delete, `Ctrl+Z`/`Y`, `PUT` save (no duplicates), and `{{topic}}` substitution.
 - **PERSISTENT Background Missions:** Autonomous, monitor, or supervised modes with live progress updates without manual refresh, `awaiting_approval` safety gates for risky/financial actions, and 3-layer Markdown reports.
 - **Media Vault & Productivity:** Deduplicated Vault with search, filters, date grouping, pin protection, inline PDF/HTML/MD preview, Learning Studio, shared Memory, Scheduled Tasks, Mission Control, and Command Palette (`Ctrl+K`).
+- **Desktop Dock (Dynamic Island)** *(Windows-local)*: Floating Electron overlay on the Windows desktop with live bot statuses, quick chat, completion notifications, and a system tray menu.
+- **Computer Use (`desk-mcp`)** *(Windows-local)*: Autonomous Windows desktop control (mouse, keyboard, windows) protected by `DesktopControlArbiter`, Focus Guard, user approvals, and `Emergency Stop`.
+- **`NEXUS Live` (formerly Skydive)** *(Windows-local)*: Interactive live session (voice + screen observation + annotations + user barge-in + local `whisper.cpp` STT / TTS, `FREE_ONLY` policy).
 
 ---
 

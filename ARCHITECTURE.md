@@ -183,7 +183,7 @@ Przeznaczony do poleceń typu: utwórz aplikację, zmodyfikuj pliki, uruchom tes
 - Narzędzia lokalne, Browser, dokumenty i prezentacje nie uzyskują automatycznie lease pulpitu.
 - Każda operacja ma lifecycle i kontrolę powtórzeń; wynik nie jest uznawany za poprawny bez wymaganej weryfikacji.
 
-### 4.2 NEXUS LIVE / SKYDIVE — sesja ciągła
+### 4.2 NEXUS Live — sesja ciągła
 
 Tryb interaktywny: ciągłe audio, obserwacja ekranu, rozmowa, przerwania użytkownika, adnotacje i działania na żywo.
 

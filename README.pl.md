@@ -62,6 +62,9 @@ npm run dev:all
 - **Workflows DAG:** węzły `Trigger`, `Agent`, `Document PDF/DOCX/XLSX`, `Quiz / Fiszki`, `Condition / llm_judge`, `Output / Vault`, multi-add/delete, `Ctrl+Z`/`Y`, zapis `PUT` bez duplikatów, podstawianie `{{topic}}`.
 - **Tryb `PERSISTENT`:** autonomiczne misje w tle z żywym odświeżaniem bez `F5`, bramką bezpieczeństwa `awaiting_approval` dla ryzykownych akcji oraz 3-warstwowym raportem Markdown.
 - **Media Vault i produktywność:** deduplikacja, wyszukiwarka, filtry, grupowanie po dacie, przypinanie, podgląd `PDF`/`HTML`/`MD`, Learning Studio, Memory, Zaplanowane zadania, Mission Control i Command Palette (`Ctrl+K`).
+- **Desktop Dock (Dynamic Island)** *(Windows-local)*: pływający overlay Electron na pulpicie Windows z żywymi statusami botów, szybkim czatem i menu zasobnika systemowego.
+- **Computer Use (`desk-mcp`)** *(Windows-local)*: autonomiczne sterowanie pulpitem Windows (mysz, klawiatura, okna) chronione przez `DesktopControlArbiter`, Focus Guard, zgody użytkownika i `Emergency Stop`.
+- **`NEXUS Live` (dawniej Skydive)** *(Windows-local)*: interaktywna sesja na żywo (głos + obserwacja ekranu + adnotacje + przerwania użytkownika + lokalne `whisper.cpp` STT / TTS, polityka `FREE_ONLY`).
 
 ---
 

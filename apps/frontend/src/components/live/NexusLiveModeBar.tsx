@@ -73,7 +73,7 @@ export const NexusLiveModeBar: React.FC<NexusLiveModeBarProps> = ({
           aria-pressed={mode === 'NEXUS_LIVE'}
         >
           <Radio className="h-3.5 w-3.5" />
-          SKYDIVE · NEXUS LIVE
+          NEXUS Live
         </button>
       </div>
 

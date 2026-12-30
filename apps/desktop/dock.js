@@ -122,7 +122,7 @@ function applySettingsCss(isWorking) {
 function renderRightActions() {
   return `
     <span class="island-actions">
-      <button class="island-term-btn${currentState.skydiveOpen ? ' is-skydive-active' : ''}" id="skydive-toggle" type="button" title="Otwórz SkyDive (NEXUS LIVE)" aria-label="Otwórz SkyDive">${SKYDIVE_SVG}</button>
+      <button class="island-term-btn${currentState.skydiveOpen ? ' is-skydive-active' : ''}" id="skydive-toggle" type="button" title="Otwórz NEXUS Live" aria-label="Otwórz NEXUS Live">${SKYDIVE_SVG}</button>
       <button class="island-icon-btn${quickOpen ? ' is-open' : ''}" id="quick-term-toggle" type="button" title="Szybkie polecenie (Terminal)" aria-label="Szybkie polecenie" aria-expanded="${quickOpen}">${TERMINAL_SVG}</button>
       <button class="island-icon-btn" id="open-nexus-toggle" type="button" title="Otwórz pełną stronę NEXUS (localhost)" aria-label="Otwórz NEXUS">${DOTS_SVG}</button>
     </span>`;

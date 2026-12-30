@@ -110,7 +110,7 @@ function createLiveWindow(opts = {}) {
       alwaysOnTop: true,
       focusable: true,
       show: false,
-      title: 'NEXUS SKYDIVE',
+      title: 'NEXUS Live',
       autoHideMenuBar: true,
       webPreferences: {
         contextIsolation: true,

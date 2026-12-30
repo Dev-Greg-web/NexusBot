@@ -1,4 +1,4 @@
-# SKYDIVE Animation Assets
+# NEXUS Live Animation Assets
 
 Place your custom transparent animation assets here to override the built-in SVG mascot automatically:
 
