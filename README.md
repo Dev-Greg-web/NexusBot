@@ -1,4 +1,8 @@
-# NEXUS
+<p align="center">
+  <img src="docs/assets/nexus-logo-512.png" alt="NEXUS Logo" width="112" height="112" />
+</p>
+
+<h1 align="center">NEXUS</h1>
 
 > **Stop juggling five disconnected AI tabs, broken copy-pasted scripts, and half-finished reports.** NEXUS is a local-first, cloud-ready multi-agent workspace that turns a single prompt into delegated research, validated workflows, persistent background missions, and ready-to-share PDF, DOCX, XLSX, PPTX, HTML, and Markdown artifacts.
 

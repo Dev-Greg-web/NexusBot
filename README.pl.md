@@ -1,4 +1,8 @@
-# NEXUS
+<p align="center">
+  <img src="docs/assets/nexus-logo-512.png" alt="NEXUS Logo" width="112" height="112" />
+</p>
+
+<h1 align="center">NEXUS</h1>
 
 > **Koniec z przełączaniem między pięcioma kartami AI, ręcznym kopiowaniem skryptów i niedokończonymi raportami.** NEXUS to lokalny i gotowy do chmury workspace wieloagentowy, który zamienia jedno polecenie w delegowany research, zwalidowane workflowy DAG, autonomiczne misje w tle oraz gotowe pliki PDF, DOCX, XLSX, PPTX, HTML i Markdown.
 
