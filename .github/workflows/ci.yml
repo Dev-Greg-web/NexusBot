@@ -27,8 +27,14 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Check architecture boundaries
+        run: npm run check:arch
+
       - name: Typecheck server
         run: npm run typecheck:server
+
+      - name: Run smoke test suite (core & security)
+        run: npm run test:smoke
 
       - name: Build frontend
         run: npm run build

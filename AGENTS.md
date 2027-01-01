@@ -28,15 +28,16 @@ Nie skanuj całego repozytorium — najpierw sprawdź poniższego jedynego wła�
 ## Szybka checklista pracy
 
 1. **Nie uruchamiaj subagentów**, gdy znasz dokładną ścieżkę pliku — czytaj i edytuj bezpośrednio (z `StartLine`/`EndLine` dla większych plików).
-2. **W trakcie pracy** uruchamiaj wyłącznie szybkie sprawdzenia:
-   - `npm run typecheck:server` — typy backendu,
+2. **W trakcie pracy** uruchamiaj wyłącznie szybkie sprawdzenia (~20 s):
    - `npm run check:arch` — granice warstw, limity linii, surowe `fetch`, rozszerzenia `.ts` (< 2 s, 0 tokenów),
-   - `npx vitest run <konkretny_plik.test.ts>` — celowany test zmian.
-3. **Na koniec zadania**:
-   - `npm run test:quick` — szybki profil regresji bez najcięższych testów E2E,
+   - `npm run typecheck:server` — typy backendu,
+   - `npm run test:smoke` — 28 kluczowych testów rdzenia i bezpieczeństwa (~15–25 s).
+3. **Przed pushem / na koniec zadania**:
+   - `npm run verify:full` — pełny Playwright E2E (14 bazowych + 6 modularnych suitów w `scripts/verify-suites/`),
+   - `npm run test:quick` — szeroki profil regresji bez najcięższych testów E2E,
    - `npm run build && npm run build:server` — przy zmianach w `apps/frontend` lub bundlu backendu,
    - `npm run doctor` (lub `npm run doctor -- --live`) — diagnostyka lokalnego środowiska.
-4. Pełny `npm run test:fast` zostaw na kamienie milowe / przed releasem.
+4. Szybkie E2E w pętli: `npm run verify:real` (14/14 w ~16 s). Pełny `npm run test:fast` zostaw na kamienie milowe / przed releasem.
 
 ## Twarde zakazy
 
@@ -54,14 +55,16 @@ Nie skanuj całego repozytorium — najpierw sprawdź poniższego jedynego wła�
 
 ```text
 npm run dev:all          # frontend + backend jednocześnie
-npm run typecheck:server # sprawdzenie typów serwera (tsc)
 npm run check:arch       # audyt architektury (< 2 s, 0 tokenów)
-npm run doctor           # szybka diagnostyka środowiska (dodaj -- --live dla testu TTS/Gemini)
+npm run typecheck:server # sprawdzenie typów serwera (tsc)
+npm run test:smoke       # 28 kluczowych testów rdzenia i bezpieczeństwa (~20 s)
 npm run test:quick       # szybki zestaw testów jednostkowych
 npm run test:fast        # szeroki zestaw (bez prezentacji/acceptance gate)
+npm run verify:real      # szybki E2E Playwright (14/14 w ~16 s)
+npm run verify:full      # pełny modularny E2E Playwright (+6 suitów, raport JSON)
+npm run doctor           # szybka diagnostyka środowiska (dodaj -- --live dla testu TTS/Gemini)
 npm run build            # build frontendu (Vite)
 npm run build:server     # bundle backendu (esbuild -> dist-server/index.mjs)
 ```
 
-- **Przeglądarka / Testy E2E:** Do testów UI używaj wyłącznie izolowanego headless Chromium (
-pm run verify:real). NIE otwieraj kart w Chrome użytkownika i NIGDY nie zamykaj kart (Ctrl+W / close_tab) w oknie użytkownika.
+- **Przeglądarka / Testy E2E:** Do testów UI używaj wyłącznie izolowanego headless Chromium (`npm run verify:real` / `npm run verify:full`). NIE otwieraj kart w Chrome użytkownika i NIGDY nie zamykaj kart (Ctrl+W / close_tab) w oknie użytkownika.

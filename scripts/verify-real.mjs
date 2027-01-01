@@ -1,10 +1,17 @@
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright';
+import { runSuiteLiveAndMcp } from './verify-suites/suiteLiveAndMcp.mjs';
+import { runSuiteBotsChatCanvas } from './verify-suites/suiteBotsChatCanvas.mjs';
+import { runSuiteArtifactsAndVault } from './verify-suites/suiteArtifactsAndVault.mjs';
+import { runSuiteWorkflowsDag } from './verify-suites/suiteWorkflowsDag.mjs';
+import { runSuiteVideoMissionsAppStudio } from './verify-suites/suiteVideoMissionsAppStudio.mjs';
+import { runSuiteSettingsAndCloud } from './verify-suites/suiteSettingsAndCloud.mjs';
 
+const IS_FULL = process.argv.includes('--full');
 const ROOT = process.cwd();
 const SERVER_ENTRY = path.join(ROOT, 'dist-server', 'index.mjs');
 const DIST_INDEX = path.join(ROOT, 'dist', 'index.html');
@@ -255,7 +262,18 @@ async function main() {
     const overflowX = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 4);
     record('Mobile 390×844', !(await hasErrorBoundary(page)) && !overflowX, overflowX ? 'wykryto poziomy overflow' : 'brak overflow i crasha');
 
-    // 10. Tryb Cloud fail-closed bez DATABASE_URL
+    // 10. Opcjonalne 6 modularnych suitów dla npm run verify:full
+    if (IS_FULL) {
+      const ctx = { browser, page, localUrl, localPort, tmpDir, record, pageErrors };
+      await runSuiteLiveAndMcp(ctx);
+      await runSuiteBotsChatCanvas(ctx);
+      await runSuiteArtifactsAndVault(ctx);
+      await runSuiteWorkflowsDag(ctx);
+      await runSuiteVideoMissionsAppStudio(ctx);
+      await runSuiteSettingsAndCloud(ctx);
+    }
+
+    // 11. Tryb Cloud fail-closed bez DATABASE_URL
     await testCloudFailClosed(tmpDir);
   } finally {
     await browser?.close().catch(() => {});
@@ -263,9 +281,12 @@ async function main() {
     rmSync(tmpDir, { recursive: true, force: true });
   }
 
-  console.log(`\n=== PODSUMOWANIE verify:real (${Math.round((Date.now() - t0) / 1000)}s) ===`);
-  const passed = results.filter((r) => r.ok).length;
-  console.log(`Wynik: ${passed}/${results.length} PASS`);
+  const d = Math.round((Date.now() - t0) / 1000), passed = results.filter((r) => r.ok).length, label = IS_FULL ? 'verify:full' : 'verify:real';
+  if (IS_FULL) {
+    mkdirSync(path.join(ROOT, 'data'), { recursive: true });
+    writeFileSync(path.join(ROOT, 'data', 'last-verify-report.json'), JSON.stringify({ mode: label, timestamp: new Date().toISOString(), durationSec: d, passed, total: results.length, pageErrors: pageErrors.length, consoleErrors: consoleErrors.length, http500s: http500s.length, http404s: http404s.length, results }, null, 2));
+  }
+  console.log(`\n=== PODSUMOWANIE ${label} (${d}s) ===\nWynik: ${passed}/${results.length} PASS`);
   console.log(`pageerror: ${pageErrors.length} | console.error: ${consoleErrors.length} | HTTP>=500: ${http500s.length} | HTTP 404: ${http404s.length}`);
   if (pageErrors.length) console.log('pageerror:', pageErrors.slice(0, 10));
   if (consoleErrors.length) console.log('console.error:', consoleErrors.slice(0, 10));

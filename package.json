@@ -19,12 +19,14 @@
     "check:arch": "node scripts/check-arch.mjs",
     "doctor": "node scripts/doctor.mjs",
     "test": "vitest run",
+    "test:smoke": "vitest run --pool=threads tests/server/sprint35SecurityCi.test.ts tests/server/agyReliabilityAuditFixes.test.ts tests/server/offlineActionEngine.test.ts tests/server/offlineActionEnginePart2.test.ts tests/server/nexusLiveV2.test.ts tests/server/chatRouteCompaction.test.ts tests/server/sprint1SecurityAndLiveFixes.test.ts tests/server/sprint2BugFixes.test.ts tests/server/sprint3Fixes.test.ts tests/server/cloudAuth.test.ts tests/server/audit002Ssrf.test.ts tests/server/etap3AppStudioAndCustomRouter.test.ts tests/server/etap4InstantCommandsAndWin32.test.ts tests/server/wsAuthSecurity.test.ts tests/server/workflows.test.ts tests/server/artifactModalAndStatus.test.ts tests/server/sharedContext.test.ts tests/server/orchestrationAtomicity.test.ts tests/server/audit003And017ChatContract.test.ts tests/server/runtimeMode.test.ts tests/server/audit010SecurityAuth.test.ts tests/server/secretRedactionAndAtomicWrite.test.ts tests/server/routerState.test.ts tests/server/tasks.test.ts tests/server/proactivePulse.test.ts tests/server/persistentMissions.test.ts tests/server/agents.test.ts tests/server/connectors.test.ts",
     "test:quick": "vitest run --pool=threads --exclude='**/presentation*.test.ts' --exclude='**/universalToolRouter.test.ts' --exclude='**/reliabilityAcceptanceGate.test.ts' --exclude='**/*E2E*.test.ts' --exclude='**/geminiStudioWorkflow.test.ts' --exclude='**/masterReliability.test.ts' --exclude='**/integrationsAndFormats.test.ts' --exclude='**/workflowContinuation.test.ts' --exclude='**/documentDesignEngine.test.ts' --exclude='**/computeriusSpecializations.test.ts'",
     "test:fast": "vitest run --exclude='**/presentation*.test.ts' --exclude='**/universalToolRouter.test.ts' --exclude='**/reliabilityAcceptanceGate.test.ts'",
     "test:all": "vitest run --fileParallelism=false",
     "test:watch": "vitest",
     "verify:release": "node scripts/verify-release.mjs",
     "verify:real": "node scripts/verify-real.mjs",
+    "verify:full": "node scripts/verify-real.mjs --full",
     "preview": "vite preview"
   },
   "dependencies": {
