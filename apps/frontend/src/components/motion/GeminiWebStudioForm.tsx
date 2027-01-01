@@ -3,7 +3,7 @@ import { Calendar, CheckCircle2, Sparkles, Type } from 'lucide-react';
 import {
   getVideoStylePreset,
   type VideoStylePresetId,
-} from '../../../../../modules/motion-studio/videoStylePresets';
+} from '../../../../../shared/motion/videoStylePresets';
 import {
   fetchReelsPlanApi, toggleReelsPlanDayApi,
   type GeminiBackgroundMode, type GeminiCaptionStyle, type GeminiCtaType,

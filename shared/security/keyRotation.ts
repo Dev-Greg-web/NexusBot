@@ -1,5 +1,5 @@
 import { ProviderCallError } from '../providers/sse.ts';
-import { getUsableKeys, listKeysMeta, markKeyCooldown, markKeyInvalid, markKeyUsed, withVaultLock } from './secrets.ts';
+import { getUsableKeys, listKeysMeta, markKeyCooldown, markKeyInvalid, markKeyUsed, updateApiKeyMeta, withVaultLock } from './secrets.ts';
 import type { ProviderId } from '../contracts/types.ts';
 
 const DEFAULT_COOLDOWN_SECONDS = 60;
@@ -26,6 +26,22 @@ export function isZeroQuota429(message: string): boolean {
 
 export function clearKeyModelCooldownsForTests(): void {
   keyModelCooldowns.clear();
+}
+
+export function clearKeyCooldown(provider: ProviderId, keyId: string): void {
+  const prefix = `${provider}:${keyId}`;
+  for (const k of [...keyModelCooldowns.keys()]) {
+    if (k === prefix || k.startsWith(`${prefix}:`)) {
+      keyModelCooldowns.delete(k);
+    }
+  }
+  if (keyId !== 'env' && !keyId.startsWith('env-')) {
+    updateApiKeyMetaSafe(provider, keyId);
+  }
+}
+
+function updateApiKeyMetaSafe(provider: ProviderId, keyId: string): void {
+  updateApiKeyMeta(provider, keyId, { status: 'active', cooldownUntil: null, lastError: null });
 }
 
 function describeUnavailableKeysError(provider: ProviderId): string {

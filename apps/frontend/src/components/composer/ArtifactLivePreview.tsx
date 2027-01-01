@@ -73,7 +73,8 @@ export function ArtifactLivePreview({
 }: Props) {
   const displayTitle = topic.trim() || 'Tytuł Twojego dokumentu';
   const showFooter = includeFooter && !(watermark.enabled && watermark.position === 'bottom_footer' && watermark.replaceFooter);
-  const resolvedFooter = footerText.trim() || `${displayTitle.slice(0, 32)} — grudzień 2026`;
+  const nowMonthYear = new Intl.DateTimeFormat('pl-PL', { month: 'long', year: 'numeric' }).format(new Date());
+  const resolvedFooter = footerText.trim() || `${displayTitle.slice(0, 32)} — ${nowMonthYear}`;
   const badge = formatBadge(format, pageCount, xlsxScope);
   const totalLabel = pageCount ? `01 / ${String(pageCount).padStart(2, '0')}` : '01 / AUTO';
 

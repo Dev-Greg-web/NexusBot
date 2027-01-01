@@ -1,4 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { isCloudPostgresActive } from '../../../shared/database/cloud/cloudDatabase.ts';
+import { getRuntimeConfig, unavailableInCloudPayload } from '../../../shared/config/runtimeMode.ts';
 import { getDatabase } from '../../../shared/database/db/connection.ts';
 import { SqliteAgentMemoryRepository } from '../../../modules/memory/sqliteAgentMemoryRepo.ts';
 import { SqliteAgentMessageRepository, type AgentMessageType } from '../../../shared/database/repositories/sqliteAgentMessageRepo.ts';
@@ -32,6 +34,18 @@ export async function handleOrchestrationRoutes(
   sendJson: SendJson,
   searchParams?: URLSearchParams,
 ): Promise<boolean> {
+  const isMatch =
+    path.startsWith('/api/orchestrator') ||
+    path.startsWith('/api/goals') ||
+    path === '/api/timeline' ||
+    path.startsWith('/api/agent-messages') ||
+    path === '/api/memory/search' ||
+    /^\/api\/agents\/[^/]+\/memory/.test(path);
+  if (!isMatch) return false;
+  if (getRuntimeConfig().isCloud || isCloudPostgresActive()) {
+    sendJson(res, 503, unavailableInCloudPayload('orchestration', 'Multi-agent orchestration requires local SQLite and is unavailable in cloud mode.'));
+    return true;
+  }
   const db = getDatabase();
 
   if (method === 'GET' && path === '/api/orchestrator') {

@@ -1,4 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { isCloudPostgresActive } from '../../../shared/database/cloud/cloudDatabase.ts';
+import { getRuntimeConfig, unavailableInCloudPayload } from '../../../shared/config/runtimeMode.ts';
 import { getDatabase } from '../../../shared/database/db/connection.ts';
 import {
   DEFAULT_COMPANION_SETTINGS,
@@ -30,6 +32,11 @@ export async function handleCompanionRoutes(
 
   if (!isAuthorizedCompanionRequest(req)) {
     sendJson(res, 401, { error: 'Unauthorized companion request.' });
+    return true;
+  }
+
+  if (getRuntimeConfig().isCloud || isCloudPostgresActive()) {
+    sendJson(res, 503, unavailableInCloudPayload('companion', 'Companion dock and activity snapshot require local SQLite and are unavailable in cloud mode.'));
     return true;
   }
 

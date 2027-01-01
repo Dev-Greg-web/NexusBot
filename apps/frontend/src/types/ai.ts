@@ -30,6 +30,29 @@ export interface ApiKeyMeta {
   lastUsedAt: string | null;
 }
 
+export interface AgyQuotaSettings {
+  enabled: boolean;
+  prioritizeAgyBeforeApi: boolean;
+  preferredModel: string;
+  maxRequestsPerHour: number;
+  maxRequestsPerDay: number;
+  cooldownMinutesOnLimit: number;
+}
+
+export interface AgyQuotaStatus {
+  settings: AgyQuotaSettings;
+  usage: {
+    hourKey: string;
+    hourCount: number;
+    dayKey: string;
+    dayCount: number;
+  };
+  cooldownUntil: number | null;
+  lastError: string | null;
+  blockedReason: string | null;
+  cloudMode: boolean;
+}
+
 export interface TestConnectionResult {
   ok: boolean;
   message: string;

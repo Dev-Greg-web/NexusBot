@@ -31,6 +31,18 @@ export function loadDotEnvFile(envPath = resolve(process.cwd(), '.env')): boolea
   return true;
 }
 
+const KNOWN_SECRET_PLACEHOLDERS = new Set([
+  'your_admin_password_here',
+  'your_api_token_here',
+  'changeme',
+  'placeholder',
+]);
+
+export function isPlaceholderSecret(value: string | undefined): boolean {
+  const normalized = value?.trim().toLowerCase() ?? '';
+  return Boolean(normalized && KNOWN_SECRET_PLACEHOLDERS.has(normalized));
+}
+
 /**
  * Validates required environment variables for the active runtime mode and storage/db drivers.
  * Throws a descriptive startup error if any required secret or connection string is missing.
@@ -44,8 +56,16 @@ export function validateStartupEnv(env: NodeJS.ProcessEnv = process.env): void {
     missing.push('DATABASE_URL (required when NEXUS_RUNTIME_MODE=cloud or NEXUS_DB_DRIVER=postgres)');
   }
 
-  if (cfg.isCloud && !env.NEXUS_ADMIN_PASSWORD?.trim() && !env.NEXUS_API_TOKEN?.trim()) {
-    missing.push('NEXUS_ADMIN_PASSWORD or NEXUS_API_TOKEN (required when NEXUS_RUNTIME_MODE=cloud)');
+  if (cfg.isCloud) {
+    if (isPlaceholderSecret(env.NEXUS_ADMIN_PASSWORD)) {
+      missing.push('NEXUS_ADMIN_PASSWORD uses a forbidden placeholder value');
+    }
+    if (isPlaceholderSecret(env.NEXUS_API_TOKEN)) {
+      missing.push('NEXUS_API_TOKEN uses a forbidden placeholder value');
+    }
+    if (!env.NEXUS_ADMIN_PASSWORD?.trim() && !env.NEXUS_API_TOKEN?.trim()) {
+      missing.push('NEXUS_ADMIN_PASSWORD or NEXUS_API_TOKEN (required when NEXUS_RUNTIME_MODE=cloud)');
+    }
   }
 
   const storageProvider = env.NEXUS_STORAGE_PROVIDER?.trim().toLowerCase();

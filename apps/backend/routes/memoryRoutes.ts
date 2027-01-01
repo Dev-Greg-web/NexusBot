@@ -1,4 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { isCloudPostgresActive } from '../../../shared/database/cloud/cloudDatabase.ts';
+import { getRuntimeConfig, unavailableInCloudPayload } from '../../../shared/config/runtimeMode.ts';
 import { getDatabase } from '../../../shared/database/db/connection.ts';
 import { SqliteAgentRepository } from '../../../shared/database/repositories/sqliteAgentRepo.ts';
 import { SqliteMemoryRepository, type MemoryCategory } from '../../../modules/memory/sqliteMemoryRepo.ts';
@@ -28,6 +30,10 @@ export async function handleMemoryRoutes(
   sendJson: SendJson,
 ): Promise<boolean> {
   if (!path.startsWith('/api/memory')) return false;
+  if (getRuntimeConfig().isCloud || isCloudPostgresActive()) {
+    sendJson(res, 503, unavailableInCloudPayload('memory', 'Local SQLite memory is unavailable in cloud Postgres mode.'));
+    return true;
+  }
   const db = getDatabase();
   const repo = new SqliteMemoryRepository(db);
 

@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { getRuntimeConfig } from '../config/runtimeMode.ts';
 import type { CatalogModel, ProviderStatus, TestConnectionResult } from '../contracts/types.ts';
 
 const execFileAsync = promisify(execFile);
@@ -18,6 +19,7 @@ let cachedStatus: { at: number; value: ProviderStatus } | null = null;
 let inFlightStatus: Promise<ProviderStatus> | null = null;
 
 export function isAntigravityCachedReady(): boolean {
+  if (getRuntimeConfig().isCloud) return false;
   return Boolean(
     cachedStatus &&
       Date.now() - cachedStatus.at < AGY_STATUS_CACHE_TTL_MS &&
@@ -26,6 +28,17 @@ export function isAntigravityCachedReady(): boolean {
 }
 
 export async function getAntigravityStatus(opts?: { forceRefresh?: boolean }): Promise<ProviderStatus> {
+  if (getRuntimeConfig().isCloud) {
+    return {
+      id: 'antigravity',
+      name: 'Google Antigravity',
+      authMethod: 'Official Local CLI (agy)',
+      status: 'not_connected',
+      configured: false,
+      source: 'none',
+      message: 'unavailable_in_cloud: AntiGravity CLI (agy) is available only in local desktop mode.',
+    };
+  }
   const now = Date.now();
   if (!opts?.forceRefresh && cachedStatus && now - cachedStatus.at < AGY_STATUS_CACHE_TTL_MS) {
     return cachedStatus.value;
@@ -71,6 +84,7 @@ export async function getAntigravityStatus(opts?: { forceRefresh?: boolean }): P
 }
 
 export async function fetchAntigravityModels(): Promise<CatalogModel[]> {
+  if (getRuntimeConfig().isCloud) return [];
   const { stdout } = await execFileAsync('agy', ['models'], { timeout: 6000 });
   return parseModelLines(stdout).map((id) => ({
     provider: 'antigravity' as const,
@@ -103,6 +117,13 @@ export function buildAntigravityInvocation(prompt: string, modelId?: string): An
 }
 
 export async function testAntigravityConnection(): Promise<TestConnectionResult> {
+  if (getRuntimeConfig().isCloud) {
+    return {
+      ok: false,
+      message: 'unavailable_in_cloud: AntiGravity CLI (agy) is available only in local desktop mode.',
+      latencyMs: 0,
+    };
+  }
   const start = Date.now();
   const status = await getAntigravityStatus();
   return {

@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { getRuntimeConfig } from '../../shared/config/runtimeMode.ts';
@@ -137,20 +137,26 @@ export async function executeBrowserOfflineIntent(intent: ParsedBrowserOfflineIn
   if (op === 'save_page_pdf') {
     const outPath = path.join(os.homedir(), 'Downloads', `Strona_${Date.now()}.pdf`);
     const r = await cdpBrowserAction('browser_list_tabs', {});
-    const tabs = Array.isArray(r.data) ? (r.data as Array<{ url?: string }>) : [];
-    const activeUrl = tabs[tabs.length - 1]?.url;
+    const tabs = Array.isArray(r.data) ? (r.data as Array<{ id?: string; targetId?: string; url?: string }>) : [];
+    const activeTab = tabs[tabs.length - 1];
+    const activeUrl = activeTab?.url;
     if (!activeUrl || !/^https?:\/\//i.test(activeUrl)) {
       return offlineError(action, 'ACTION_FAILED', 'brak aktywnej strony HTTP(S) do zapisu PDF', performance.now() - started, true);
     }
     try {
-      const pw = await import('playwright');
-      const browser = await pw.chromium.launch({ headless: true });
+      const { ChromeCdpClient } = await import('../browser/chromeCdpClient.ts');
+      const { CHROME_CDP_URL } = await import('../computer-use/chromeSession.ts');
+      const port = Number(new URL(CHROME_CDP_URL).port || 9222);
+      const client = new ChromeCdpClient();
       try {
-        const page = await browser.newPage();
-        await page.goto(activeUrl, { waitUntil: 'domcontentloaded', timeout: 15_000 });
-        await page.pdf({ path: outPath, format: 'A4' });
+        const targetId = activeTab.targetId ?? activeTab.id ?? '';
+        const pdfRes = await client.send(port, targetId, 'Page.printToPDF', { printBackground: true, preferCSSPageSize: true });
+        if (typeof pdfRes.data !== 'string' || !pdfRes.data) {
+          return offlineError(action, 'ACTION_FAILED', 'CDP Page.printToPDF nie zwrócił danych PDF', performance.now() - started);
+        }
+        writeFileSync(outPath, Buffer.from(pdfRes.data, 'base64'));
       } finally {
-        await browser.close();
+        client.abortAll('save_page_pdf completed');
       }
       if (!isValidPdfFile(outPath)) return offlineError(action, 'ACTION_FAILED', 'zapisany plik nie ma nagłówka %PDF-', performance.now() - started);
       return offlineFact(action, `Zapisano: ${path.basename(outPath)}.`, performance.now() - started, { path: outPath });

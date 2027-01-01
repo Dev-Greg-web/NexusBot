@@ -1,3 +1,4 @@
+import { resolvePythonBin } from '../../shared/utils/pythonBin.ts';
 import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { ConnectorRepository } from './connectorRepo.ts';
@@ -137,7 +138,7 @@ export function ensureMcpConnectors(db: DatabaseSync): void {
       enabled: true,
       requireApproval: false,
       config: {
-        command: process.platform === 'win32' ? 'python' : 'python3',
+        command: resolvePythonBin(),
         args: [flowScriptPath],
       },
       allowedAgents: [],

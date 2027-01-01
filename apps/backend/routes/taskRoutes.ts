@@ -1,4 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { isCloudPostgresActive } from '../../../shared/database/cloud/cloudDatabase.ts';
+import { getRuntimeConfig, unavailableInCloudPayload } from '../../../shared/config/runtimeMode.ts';
 import { getDatabase } from '../../../shared/database/db/connection.ts';
 import { SqliteActivityRepository, type ActivityEventRecord } from '../../../shared/database/repositories/activityRepo.ts';
 import { SqliteAgentRepository } from '../../../shared/database/repositories/sqliteAgentRepo.ts';
@@ -10,17 +12,12 @@ import { cancelRunningTask } from '../../../modules/tasks/taskWorker.ts';
 import { emitTaskCreated, redactObservabilityText, safeTaskEventPayload } from '../../../modules/tasks/taskObservability.ts';
 
 function activeAgentCount(db: ReturnType<typeof getDatabase>, taskId: string): number {
-  const row = db.prepare(`WITH RECURSIVE task_tree(id, agent_id, status) AS (
-    SELECT id, agent_id, status FROM tasks WHERE id = ?
-    UNION ALL SELECT t.id, t.agent_id, t.status FROM tasks t JOIN task_tree p ON t.parent_task_id = p.id
-  ) SELECT COUNT(DISTINCT agent_id) AS count FROM task_tree WHERE status IN ('queued','running','retry_wait')`).get(taskId) as { count: number } | undefined;
+  const row = db.prepare(`WITH RECURSIVE task_tree(id, agent_id, status) AS (SELECT id, agent_id, status FROM tasks WHERE id = ? UNION ALL SELECT t.id, t.agent_id, t.status FROM tasks t JOIN task_tree p ON t.parent_task_id = p.id) SELECT COUNT(DISTINCT agent_id) AS count FROM task_tree WHERE status IN ('queued','running','retry_wait')`).get(taskId) as { count: number } | undefined;
   return Number(row?.count ?? 0);
 }
 
 function lastTaskActivityAt(db: ReturnType<typeof getDatabase>, taskId: string, fallback: string): string {
-  const row = db.prepare(`WITH RECURSIVE task_tree(id) AS (
-    SELECT ? UNION SELECT tasks.id FROM tasks JOIN task_tree ON tasks.parent_task_id = task_tree.id
-  ) SELECT activity_events.created_at FROM activity_events WHERE task_id IN (SELECT id FROM task_tree) ORDER BY seq DESC LIMIT 1`).get(taskId) as { created_at: string } | undefined;
+  const row = db.prepare(`WITH RECURSIVE task_tree(id) AS (SELECT ? UNION SELECT tasks.id FROM tasks JOIN task_tree ON tasks.parent_task_id = task_tree.id) SELECT activity_events.created_at FROM activity_events WHERE task_id IN (SELECT id FROM task_tree) ORDER BY seq DESC LIMIT 1`).get(taskId) as { created_at: string } | undefined;
   return row?.created_at ?? fallback;
 }
 
@@ -53,7 +50,7 @@ export async function handleTaskRoutes(
       'X-Accel-Buffering': 'no',
     });
     res.flushHeaders?.();
-    const activityRepo = new SqliteActivityRepository(getDatabase());
+    const activityRepo = getRuntimeConfig().isCloud || isCloudPostgresActive() ? null : new SqliteActivityRepository(getDatabase());
     const lastIdHeader = req.headers['last-event-id'];
     const rawSince =
       (Array.isArray(lastIdHeader) ? lastIdHeader[0] : lastIdHeader) ??
@@ -62,7 +59,7 @@ export async function handleTaskRoutes(
 
     let replaying = sinceSeq !== null && Number.isFinite(sinceSeq) && sinceSeq >= 0;
     let cursor = replaying ? sinceSeq! : 0;
-    const buffered = new Map<number, ReturnType<typeof activityRepo.listEventsSince>[number]>();
+    const buffered = new Map<number, ActivityEventRecord>();
     const writeEvent = (event: ActivityEventRecord) => {
       if (!res.writableEnded) res.write(`id: ${event.seq}\ndata: ${JSON.stringify(safeStreamEvent(event))}\n\n`);
     };
@@ -73,10 +70,11 @@ export async function handleTaskRoutes(
         else res.write(`data: ${JSON.stringify(safeStreamEvent(event))}\n\n`);
       }
     });
-    res.write(`data: ${JSON.stringify({ type: 'stream.ready', latestSeq: activityRepo.getLatestSeq(), timestamp: new Date().toISOString() })}\n\n`);
-    if (replaying) {
+    const latestSeq = activityRepo ? activityRepo.getLatestSeq() : 0;
+    res.write(`data: ${JSON.stringify({ type: 'stream.ready', latestSeq, timestamp: new Date().toISOString() })}\n\n`);
+    if (replaying && activityRepo) {
       const MAX_REPLAY_PAGES = 25;
-      for (let p = 0; p < MAX_REPLAY_PAGES && !res.writableEnded && cursor < activityRepo.getLatestSeq(); p++) {
+      for (let p = 0; p < MAX_REPLAY_PAGES && !res.writableEnded && cursor < latestSeq; p++) {
         const page = activityRepo.listEventsSince(cursor, 200);
         if (page.length === 0) break;
         for (const event of page) {
@@ -104,6 +102,11 @@ export async function handleTaskRoutes(
     return true;
   }
 
+  if (!path.startsWith('/api/tasks')) return false;
+  if (getRuntimeConfig().isCloud || isCloudPostgresActive()) {
+    sendJson(res, 503, unavailableInCloudPayload('tasks', 'Background task queue requires local SQLite and is unavailable in cloud mode.'));
+    return true;
+  }
   const db = getDatabase();
   const taskRepo = new SqliteTaskRepository(db);
   const agentRepo = new SqliteAgentRepository(db);

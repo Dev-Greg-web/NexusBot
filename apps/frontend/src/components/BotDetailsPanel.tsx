@@ -269,7 +269,7 @@ export function BotDetailsPanel({
           <Pencil className="h-3.5 w-3.5" />
           Edit Bot
         </button>
-        {!bot.isSystem && (
+        {!(bot.isSystem || bot.id === 'nexus-orchestrator' || bot.role === 'system_orchestrator') && (
           <button
             type="button"
             onClick={() => onDelete(bot)}

@@ -1,5 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { isCloudPostgresActive } from '../../../shared/database/cloud/cloudDatabase.ts';
+import { getRuntimeConfig, unavailableInCloudPayload } from '../../../shared/config/runtimeMode.ts';
 import { getDatabase } from '../../../shared/database/db/connection.ts';
 import { ProactivePulseRepository } from '../../../modules/proactive/proactivePulseRepo.ts';
 import { runChatSignalAnalyzer } from '../../../modules/proactive/chatSignalAnalyzer.ts';
@@ -33,6 +35,10 @@ export async function handleProactivePulseRoutes(
       sendJson(res, 403, { error: 'Invalid or missing X-Nexus-Cron-Secret.' });
       return true;
     }
+    if (getRuntimeConfig().isCloud || isCloudPostgresActive()) {
+      sendJson(res, 503, unavailableInCloudPayload('proactive_pulse', 'Proactive Pulse cron requires local SQLite and is unavailable in cloud mode.'));
+      return true;
+    }
     const db = getDatabase();
     const analyzer = await runChatSignalAnalyzer({ db });
     const heartbeat = runProactiveHeartbeat({ db });
@@ -47,6 +53,10 @@ export async function handleProactivePulseRoutes(
   }
 
   if (!pathname.startsWith('/api/proactive/')) return false;
+  if (getRuntimeConfig().isCloud || isCloudPostgresActive()) {
+    sendJson(res, 503, unavailableInCloudPayload('proactive_pulse', 'Proactive Pulse requires local SQLite and is unavailable in cloud mode.'));
+    return true;
+  }
   const db = getDatabase();
   const repo = new ProactivePulseRepository(db);
 
@@ -83,14 +93,14 @@ export async function handleProactivePulseRoutes(
 
   const acceptMatch = pathname.match(/^\/api\/proactive\/proposals\/([^/]+)\/accept$/);
   if (method === 'POST' && acceptMatch) {
-    const result = acceptProposal(db, acceptMatch[1]);
+    const result = acceptProposal(db, decodeURIComponent(acceptMatch[1]));
     sendJson(res, result.ok ? 200 : 404, result);
     return true;
   }
   const dismissMatch = pathname.match(/^\/api\/proactive\/proposals\/([^/]+)\/dismiss$/);
   if (method === 'POST' && dismissMatch) {
     const b = await readJsonBody(req);
-    const result = dismissProposal(db, dismissMatch[1], typeof b.note === 'string' ? b.note : undefined);
+    const result = dismissProposal(db, decodeURIComponent(dismissMatch[1]), typeof b.note === 'string' ? b.note : undefined);
     sendJson(res, result.ok ? 200 : 404, result);
     return true;
   }

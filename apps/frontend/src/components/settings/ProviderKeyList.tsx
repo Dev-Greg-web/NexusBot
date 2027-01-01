@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, Loader2, Plus, Trash2, XCircle } from 'lucide-react';
+import { Check, CheckCircle2, Loader2, Pencil, Plus, RotateCcw, Trash2, XCircle } from 'lucide-react';
 import type { ApiKeyMeta, ProviderId } from '../../types/ai';
 import {
   addProviderKey,
+  clearProviderKeyCooldown,
   fetchProviderKeys,
   patchProviderKey,
   removeProviderKey,
@@ -20,6 +21,8 @@ export function ProviderKeyList({ providerId, providerName }: ProviderKeyListPro
   const [label, setLabel] = useState('');
   const [apiKey, setApiKey] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingLabel, setEditingLabel] = useState('');
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [, setTick] = useState(0);
 
@@ -84,13 +87,38 @@ export function ProviderKeyList({ providerId, providerName }: ProviderKeyListPro
     finally { setBusyId(null); }
   };
 
+  const handleRenameSave = async (k: ApiKeyMeta) => {
+    const trimmed = editingLabel.trim();
+    if (!trimmed) { setEditingId(null); return; }
+    setBusyId(`rename:${k.id}`);
+    setFeedback(null);
+    try {
+      setKeys(await patchProviderKey(providerId, k.id, { label: trimmed }));
+      setEditingId(null);
+    } catch (err) {
+      setFeedback({ ok: false, text: err instanceof Error ? err.message : 'Nie udało się zmienić etykiety.' });
+    } finally { setBusyId(null); }
+  };
+
+  const handleResetCooldown = async (k: ApiKeyMeta) => {
+    setBusyId(`cd:${k.id}`);
+    setFeedback(null);
+    try {
+      setKeys(await clearProviderKeyCooldown(providerId, k.id));
+      setFeedback({ ok: true, text: `${k.label}: zresetowano cooldown.` });
+    } catch (err) {
+      setFeedback({ ok: false, text: err instanceof Error ? err.message : 'Nie udało się zresetować cooldownu.' });
+    } finally { setBusyId(null); }
+  };
+
   const statusBadge = (k: ApiKeyMeta) => {
     const rem = k.cooldownUntil ? Math.max(0, Math.ceil((k.cooldownUntil - Date.now()) / 1000)) : 0;
     if (k.status === 'cooldown' && rem > 0) {
+      const untilTime = new Date(k.cooldownUntil!).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' });
       return (
         <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10.5px] font-medium text-amber-400">
           <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
-          Cooldown {rem}s
+          Cooldown do {untilTime}
         </span>
       );
     }
@@ -98,14 +126,14 @@ export function ProviderKeyList({ providerId, providerName }: ProviderKeyListPro
       return (
         <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/15 px-2 py-0.5 text-[10.5px] font-medium text-rose-400" title={k.lastError ?? undefined}>
           <span className="h-1.5 w-1.5 rounded-full bg-rose-400" />
-          Invalid
+          Nieprawidłowy
         </span>
       );
     }
     return (
       <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/12 px-2 py-0.5 text-[10.5px] font-medium text-emerald-400">
         <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-        Active
+        Aktywny
       </span>
     );
   };
@@ -156,14 +184,48 @@ export function ProviderKeyList({ providerId, providerName }: ProviderKeyListPro
 
       {keys.length > 0 && (
         <div className="space-y-1.5">
-          {keys.map((k) => (
+          {keys.map((k) => {
+            const onCd = Boolean(k.status === 'cooldown' && k.cooldownUntil && k.cooldownUntil > Date.now());
+            return (
             <div key={k.id} className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--nx-border)] bg-[var(--nx-panel)] px-3 py-2 ${k.enabled ? '' : 'opacity-60'}`}>
               <div className="flex min-w-0 items-center gap-2">
-                <span className="truncate text-[12.5px] font-medium text-[var(--nx-text)]">{k.label}</span>
+                {editingId === k.id ? (
+                  <div className="flex items-center gap-1">
+                    <input
+                      type="text"
+                      value={editingLabel}
+                      onChange={(e) => setEditingLabel(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === 'Enter') void handleRenameSave(k); if (e.key === 'Escape') setEditingId(null); }}
+                      placeholder="np. Konto Główne"
+                      className="h-6 w-36 rounded border border-[var(--nx-border)] bg-[var(--nx-surface)] px-1.5 text-[12px] text-[var(--nx-text)] outline-none"
+                    />
+                    <button type="button" onClick={() => void handleRenameSave(k)} className="rounded p-0.5 text-emerald-400 hover:bg-emerald-500/15 cursor-pointer" aria-label="Zapisz etykietę">
+                      <Check className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <span className="truncate text-[12.5px] font-medium text-[var(--nx-text)]">{k.label}</span>
+                    <button type="button" onClick={() => { setEditingId(k.id); setEditingLabel(k.label); }} className="rounded p-0.5 text-[var(--nx-text-muted)] hover:text-[var(--nx-text)] cursor-pointer" title="Zmień etykietę">
+                      <Pencil className="h-3 w-3" />
+                    </button>
+                  </>
+                )}
                 <span className="rounded bg-white/5 px-1.5 py-0.5 font-mono text-[11px] text-[var(--nx-text-muted)]">{k.maskedKey}</span>
                 {statusBadge(k)}
               </div>
               <div className="flex items-center gap-1.5">
+                {onCd && (
+                  <button
+                    type="button"
+                    disabled={busyId !== null}
+                    onClick={() => handleResetCooldown(k)}
+                    className="inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/35 bg-amber-500/10 px-2 text-[11px] font-medium text-amber-300 hover:bg-amber-500/20 cursor-pointer"
+                  >
+                    {busyId === `cd:${k.id}` ? <Loader2 className="h-3 w-3 animate-spin" /> : <RotateCcw className="h-3 w-3" />}
+                    Resetuj cooldown
+                  </button>
+                )}
                 <button
                   type="button"
                   disabled={busyId !== null}
@@ -193,7 +255,8 @@ export function ProviderKeyList({ providerId, providerName }: ProviderKeyListPro
                 </button>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
 

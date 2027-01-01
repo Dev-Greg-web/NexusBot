@@ -91,12 +91,88 @@ interface LoginAttemptEntry {
 
 export function getClientIp(req: IncomingMessage): string {
   if (getRuntimeConfig().isCloud) {
+    const cfIp = req.headers['cf-connecting-ip'];
+    const cfVal = (Array.isArray(cfIp) ? cfIp[0] : cfIp)?.trim();
+    if (cfVal) return cfVal;
     const fwd = req.headers['x-forwarded-for'];
     const raw = Array.isArray(fwd) ? fwd[0] : fwd;
-    const first = raw?.split(',')[0]?.trim();
-    if (first) return first;
+    if (raw) {
+      const parts = raw.split(',').map((p) => p.trim()).filter(Boolean);
+      const last = parts[parts.length - 1];
+      if (last) return last;
+    }
   }
   return req.socket?.remoteAddress || 'unknown';
+}
+
+const EXPENSIVE_WORKFLOW_RUN_RE = /^\/api\/workflows\/[^/]+\/run\/?$/;
+
+export function isExpensiveRoute(method: string, pathname: string): boolean {
+  const m = method.toUpperCase();
+  if (m !== 'POST' && m !== 'PUT' && m !== 'PATCH') return false;
+  if (pathname === '/api/chat' || pathname === '/api/artifacts' || pathname.startsWith('/api/artifacts/')) return true;
+  if (pathname.startsWith('/api/motion/')) return true;
+  if (m === 'POST' && EXPENSIVE_WORKFLOW_RUN_RE.test(pathname)) return true;
+  return false;
+}
+
+export interface ExpensiveLimiterOptions {
+  maxPerWindow?: number;
+  windowMs?: number;
+  maxConcurrent?: number;
+  maxEntries?: number;
+}
+
+export function createExpensiveRequestLimiter(opts: ExpensiveLimiterOptions = {}) {
+  const maxPerWindow = opts.maxPerWindow ?? 30;
+  const windowMs = opts.windowMs ?? 60_000;
+  const maxConcurrent = opts.maxConcurrent ?? 4;
+  const maxEntries = opts.maxEntries ?? 2_048;
+  const buckets = new Map<string, { timestamps: number[]; active: number }>();
+
+  const prune = (now: number) => {
+    if (buckets.size < maxEntries) return;
+    const cutoff = now - windowMs;
+    for (const [k, b] of buckets) {
+      b.timestamps = b.timestamps.filter((t) => t > cutoff);
+      if (b.active <= 0 && b.timestamps.length === 0) buckets.delete(k);
+    }
+    if (buckets.size >= maxEntries) {
+      const oldest = buckets.keys().next().value;
+      if (oldest !== undefined) buckets.delete(oldest);
+    }
+  };
+
+  return {
+    acquire(ip: string, now = Date.now()): { allowed: true; release: () => void } | { allowed: false; retryAfterSec: number; reason: string } {
+      prune(now);
+      const cutoff = now - windowMs;
+      let bucket = buckets.get(ip);
+      if (!bucket) {
+        bucket = { timestamps: [], active: 0 };
+        buckets.set(ip, bucket);
+      }
+      bucket.timestamps = bucket.timestamps.filter((t) => t > cutoff);
+      if (bucket.active >= maxConcurrent) {
+        return { allowed: false, retryAfterSec: 2, reason: 'Too many concurrent requests. Please wait.' };
+      }
+      if (bucket.timestamps.length >= maxPerWindow) {
+        const oldest = bucket.timestamps[0] ?? now;
+        return { allowed: false, retryAfterSec: Math.max(1, Math.ceil((oldest + windowMs - now) / 1000)), reason: 'Rate limit exceeded for expensive endpoint.' };
+      }
+      bucket.timestamps.push(now);
+      bucket.active += 1;
+      let released = false;
+      return {
+        allowed: true,
+        release: () => {
+          if (released) return;
+          released = true;
+          bucket!.active = Math.max(0, bucket!.active - 1);
+        },
+      };
+    },
+  };
 }
 
 export function createLoginRateLimiter(opts: LoginRateLimiterOptions = {}) {

@@ -1,5 +1,5 @@
 import { apiFetch } from './apiClient';
-import type { VideoStylePresetId } from '../../../../modules/motion-studio/videoStylePresets';
+import type { VideoStylePresetId } from '../../../../shared/motion/videoStylePresets';
 import type { MotionAspectRatio } from './motionStudioApi';
 
 export type StudioEngineMode = 'local_remotion' | 'gemini_web_pro';

@@ -56,19 +56,13 @@ import { handleSkillRoutes } from './routes/skillRoutes.ts';
 import { handleSystemDialogRoutes } from './routes/systemDialogRoutes.ts';
 import { handleTaskRoutes } from './routes/taskRoutes.ts';
 import { buildExtendedUsageSummary } from './routes/usageSummaryHelper.ts';
-import {
-  createLoginRateLimiter,
-  getClientIp,
-  HttpBodyError,
-  isAllowedLocalRequest,
-  readJsonBody,
-  sendJson,
-} from './httpSecurity.ts';
+import { createExpensiveRequestLimiter, createLoginRateLimiter, getClientIp, HttpBodyError, isAllowedLocalRequest, isExpensiveRoute, readJsonBody, sendJson } from './httpSecurity.ts';
 import { attachGracefulShutdown, startBackendRuntime } from './serverLifecycle.ts';
 import { tryServeStaticFrontend } from './staticAssets.ts';
 
 const STATE_CHANGING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const loginLimiter = createLoginRateLimiter({ maxAttempts: 8, windowMs: 15 * 60_000, lockMs: 15 * 60_000 });
+const expensiveLimiter = createExpensiveRequestLimiter({ maxPerWindow: 30, windowMs: 60_000, maxConcurrent: 4 });
 
 async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise<void> {
   const cfg = getRuntimeConfig();
@@ -169,6 +163,17 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise
     return;
   }
 
+  let releaseExpensive: (() => void) | null = null;
+  if (isExpensiveRoute(method, path)) {
+    const slot = expensiveLimiter.acquire(getClientIp(req));
+    if (!slot.allowed) { res.setHeader('Retry-After', String(slot.retryAfterSec)); sendJson(res, 429, { error: slot.reason }); return; }
+    releaseExpensive = slot.release;
+  }
+  try { await dispatchAuthenticatedRoutes(method, path, req, res, url); } finally { releaseExpensive?.(); }
+}
+
+async function dispatchAuthenticatedRoutes(method: string, path: string, req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
+
   if (await handleAppMetaRoutes(method, path, req, res, readJsonBody, sendJson)) return;
   if (await handleChatCompactionRoutes(method, path, req, res, readJsonBody, sendJson, url.searchParams)) return;
   if (await handleProviderRoutes(method, path, req, res, readJsonBody, sendJson)) return;
@@ -234,9 +239,9 @@ export function createAppServer(dbPath?: string): Server {
   const server = createServer((req, res) => {
     handleRequest(req, res).catch((err) => {
       const status = err instanceof HttpBodyError ? err.status : 500;
-      const message = err instanceof Error ? err.message : 'Internal server error';
-      if (status >= 500) console.error('[nexus-api] Request error:', message);
-      if (!res.headersSent) sendJson(res, status, { error: message });
+      const rawMessage = err instanceof Error ? err.message : 'Internal server error';
+      if (status >= 500) { console.error('[nexus-api] Request error:', redactSecrets(rawMessage)); if (!res.headersSent) sendJson(res, status, { error: 'Internal server error' }); return; }
+      if (!res.headersSent) sendJson(res, status, { error: rawMessage });
     });
   });
   const wsHandle = attachLiveWsServer({

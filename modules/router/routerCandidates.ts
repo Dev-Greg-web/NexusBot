@@ -6,6 +6,8 @@ import type { ProviderId } from '../../shared/contracts/types.ts';
 import { deprioritizeWeakToolModels, isComplexToolTask } from './modelSuitability.ts';
 import { DEFAULT_ACTIVE_GEMINI_MODEL, GEMINI_4_FALLBACK_MODELS, isAllowedGeminiModel, isDeprecatedModelId } from '../../shared/providers/deprecatedModels.ts';
 import { isAntigravityCachedReady } from '../../shared/providers/antigravity.ts';
+import { getRuntimeConfig } from '../../shared/config/runtimeMode.ts';
+import { checkAgyAvailability, getAgyQuotaSettings } from './agyQuotaTracker.ts';
 import { getCachedOllamaBestModel, isOllamaCachedReady, RECOMMENDED_OLLAMA_MODEL } from '../../shared/providers/ollama.ts';
 import { estimateGroqPromptTokens, GROQ_SAFE_PROMPT_TOKEN_LIMIT, PREFERRED_GROQ_MODELS } from '../../shared/providers/groq.ts';
 import { rankCandidates } from './providerHealthRanker.ts';
@@ -22,10 +24,20 @@ export function buildFastDefaultCandidates(opts?: {
   includeGroq?: boolean;
   includeOllama?: boolean;
 }): ModelRef[] {
-  const includeAgy = opts?.includeAntigravity ?? isAntigravityCachedReady();
+  const agySettings = getAgyQuotaSettings();
+  const agyAvail = checkAgyAvailability();
+  const agyUsable = !getRuntimeConfig().isCloud && agySettings.enabled && agyAvail.allowed;
+  const includeAgy = agyUsable && (opts?.includeAntigravity ?? isAntigravityCachedReady());
+  const agyModelId = agySettings.preferredModel && agySettings.preferredModel !== 'auto'
+    ? agySettings.preferredModel
+    : 'default';
   const includeGroq = opts?.includeGroq ?? Boolean(getSecret('groq'));
   const includeOllama = opts?.includeOllama ?? isOllamaCachedReady();
-  const list: ModelRef[] = GEMINI_4_FALLBACK_MODELS.map((modelId) => ({ provider: 'gemini' as const, modelId }));
+  const list: ModelRef[] = [];
+  if (includeAgy && agySettings.prioritizeAgyBeforeApi) {
+    list.push({ provider: 'antigravity', modelId: agyModelId });
+  }
+  list.push(...GEMINI_4_FALLBACK_MODELS.map((modelId) => ({ provider: 'gemini' as const, modelId })));
   if (includeGroq) {
     for (const modelId of PREFERRED_GROQ_MODELS.slice(0, 2)) {
       list.push({ provider: 'groq', modelId });
@@ -37,8 +49,8 @@ export function buildFastDefaultCandidates(opts?: {
   if (opts?.includeOpenRouterFreeAuto !== false) {
     list.push({ provider: 'openrouter', modelId: 'openrouter/free' });
   }
-  if (includeAgy) {
-    list.push({ provider: 'antigravity', modelId: 'default' });
+  if (includeAgy && !agySettings.prioritizeAgyBeforeApi) {
+    list.push({ provider: 'antigravity', modelId: agyModelId });
   }
   if (includeOllama) {
     list.push({ provider: 'ollama', modelId: getCachedOllamaBestModel() ?? RECOMMENDED_OLLAMA_MODEL });

@@ -87,7 +87,7 @@ export const LiveQuotaBar: React.FC<LiveQuotaBarProps> = ({
             onClick={onOpenMissionControl}
             className="inline-flex items-center gap-1 rounded bg-[#3B82F6]/15 px-1.5 py-0.5 text-[10.5px] font-medium text-[#3B82F6] hover:bg-[#3B82F6]/25 cursor-pointer"
           >
-            {activeTasks} {activeTasks === 1 ? 'aktywne' : 'aktywne'}
+            {activeTasks} {activeTasks >= 1 && activeTasks <= 4 ? 'aktywne' : 'aktywnych'}
           </button>
         )}
 

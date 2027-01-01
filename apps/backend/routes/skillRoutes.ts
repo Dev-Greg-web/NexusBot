@@ -1,4 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { isCloudPostgresActive } from '../../../shared/database/cloud/cloudDatabase.ts';
+import { getRuntimeConfig, unavailableInCloudPayload } from '../../../shared/config/runtimeMode.ts';
 import { getDatabase } from '../../../shared/database/db/connection.ts';
 import { CustomSkillRepository, parseSkillMarkdown } from '../../../modules/skills/customSkillRepo.ts';
 
@@ -14,6 +16,10 @@ export async function handleSkillRoutes(
   sendJson: SendJson,
 ): Promise<boolean> {
   if (!pathname.startsWith('/api/skills')) return false;
+  if (getRuntimeConfig().isCloud || isCloudPostgresActive()) {
+    sendJson(res, 503, unavailableInCloudPayload('skills', 'Custom skills require local SQLite and are unavailable in cloud mode.'));
+    return true;
+  }
   const repo = new CustomSkillRepository(getDatabase());
 
   if (method === 'GET' && pathname === '/api/skills') {

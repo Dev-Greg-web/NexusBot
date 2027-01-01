@@ -3,6 +3,7 @@ import {
   BookOpen, Check, CheckCircle2, Download, RotateCcw,
   Shuffle, Sparkles, Target, Undo2, X,
 } from 'lucide-react';
+import { downloadViaApi } from '../../utils/apiClient';
 import {
   generateQuizApi, listDeckCards, listDecks, listDueCards, reviewCard,
   type LearningCard, type LearningDeck,
@@ -148,12 +149,13 @@ export const FlashcardDeck: React.FC<FlashcardDeckProps> = ({
           ))}
         </div>
         {selectedDeckId && (
-          <a
-            href={`/api/learning/decks/${encodeURIComponent(selectedDeckId)}/export?format=csv`}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#141417] px-3 py-1.5 text-xs text-zinc-300 hover:bg-[#1B1B20]"
+          <button
+            type="button"
+            onClick={() => { void downloadViaApi(`/api/learning/decks/${encodeURIComponent(selectedDeckId)}/export?format=csv`, `deck-${selectedDeckId}.csv`).catch(() => {}); }}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#141417] px-3 py-1.5 text-xs text-zinc-300 hover:bg-[#1B1B20] cursor-pointer"
           >
             <Download className="h-3.5 w-3.5" /> CSV
-          </a>
+          </button>
         )}
       </div>
 

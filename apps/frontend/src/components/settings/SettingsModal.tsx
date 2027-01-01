@@ -12,6 +12,7 @@ import { ModelCatalog } from '../ai/ModelCatalog';
 import { AgentMemoryTab } from './AgentMemoryTab';
 import { DockSettingsTab } from './DockSettingsTab';
 import { EnvImportModal } from './EnvImportModal';
+import { AgyQuotaCard } from './AgyQuotaCard';
 import { ProviderCard } from './ProviderCard';
 import { SmartRouterTab } from './SmartRouterTab';
 import { ConnectorsTab } from './ConnectorsTab';
@@ -194,6 +195,7 @@ export function SettingsModal({ isOpen, onClose, initialTab = 'providers', updat
                     onTest={(id, key) => testProvider(id, key)}
                   />
                 ))}
+                <AgyQuotaCard />
                 <CustomEndpointsSection />
               </div>
             )}

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { emitTransientEvent } from '../../shared/event-hub/eventHub.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { getRuntimeConfig, unavailableInCloudPayload } from '../../shared/config/runtimeMode.ts';
 import { EmergencyStopError } from '../../shared/security/killSwitch.ts';
@@ -214,7 +215,27 @@ export async function handleGeminiStudioRoutes(
     try {
       const parsed = parseStudioConfig(await readJsonBody(req));
       if (!parsed.ok) { sendJson(res, 400, { ok: false, error: parsed.error }); return true; }
-      sendJson(res, 200, { ok: true, workflow: await startGeminiWebWorkflow(parsed.value) });
+      const jobId = `gweb-${randomUUID().slice(0, 10)}`;
+      sendJson(res, 202, { ok: true, accepted: true, jobId, status: 'started' });
+      void startGeminiWebWorkflow(parsed.value)
+        .then((workflow) => {
+          emitTransientEvent({
+            type: 'task.progress',
+            taskId: jobId,
+            agentId: 'gemini-web-studio',
+            runId: jobId,
+            summary: `Gemini Web workflow finished (${workflow.stage}).`,
+          });
+        })
+        .catch((err) => {
+          emitTransientEvent({
+            type: 'task.progress',
+            taskId: jobId,
+            agentId: 'gemini-web-studio',
+            runId: jobId,
+            summary: `Gemini Web workflow error: ${err instanceof Error ? err.message : String(err)}`,
+          });
+        });
     } catch (err) { handleRouteError(res, sendJson, err); }
     return true;
   }

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { BookOpen, Download, Eye, FileText, HelpCircle } from 'lucide-react';
+import { downloadViaApi } from '../../utils/apiClient';
 import { getMediaDownloadUrl, listMediaAssets, type MediaAsset } from '../../utils/mediaVaultApi.ts';
 import { MediaPreviewModal } from '../media/MediaPreviewModal.tsx';
 import { QuizPlayer } from '../learning/QuizPlayer.tsx';
@@ -77,12 +78,13 @@ export const InlineArtifacts: React.FC<{ content: string }> = ({ content }) => {
               >
                 <Eye className="h-3 w-3" /> Podgląd
               </button>
-              <a
-                href={getMediaDownloadUrl(m.id)}
-                className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1 text-white hover:bg-indigo-500"
+              <button
+                type="button"
+                onClick={() => { void downloadViaApi(getMediaDownloadUrl(m.id), `media-${m.id}`).catch(() => {}); }}
+                className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1 text-white hover:bg-indigo-500 cursor-pointer"
               >
                 <Download className="h-3 w-3" /> Pobierz
-              </a>
+              </button>
             </div>
           </div>
         );

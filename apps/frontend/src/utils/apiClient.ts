@@ -135,3 +135,20 @@ export async function apiFetch(input: RequestInfo | URL, init?: RequestInit): Pr
 
   return res;
 }
+
+export async function downloadViaApi(url: string, fallbackFilename = 'download'): Promise<void> {
+  const res = await apiFetch(url);
+  if (!res.ok) throw new Error(`Download failed (${res.status})`);
+  const blob = await res.blob();
+  const objUrl = URL.createObjectURL(blob);
+  try {
+    const a = document.createElement('a');
+    a.href = objUrl;
+    a.download = fallbackFilename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  } finally {
+    window.setTimeout(() => URL.revokeObjectURL(objUrl), 1000);
+  }
+}

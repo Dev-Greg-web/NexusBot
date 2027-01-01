@@ -1,3 +1,4 @@
+import { applyEdgeFade, loadEncryptedVoiceprint, saveEncryptedVoiceprint } from './voiceprintStore.ts';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -191,23 +192,11 @@ export class VoiceLockService {
   }
 
   private loadVoiceprint(): void {
-    try {
-      if (!fs.existsSync(this.voiceprintPath)) {
-        this.cachedVoiceprint = null;
-        return;
-      }
-      const raw = JSON.parse(fs.readFileSync(this.voiceprintPath, 'utf8')) as VoiceprintData;
-      if (raw && Array.isArray(raw.embedding) && raw.embedding.length > 0) {
-        this.cachedVoiceprint = raw;
-      }
-    } catch {
-      this.cachedVoiceprint = null;
-    }
+    this.cachedVoiceprint = loadEncryptedVoiceprint<VoiceprintData>(this.voiceprintPath);
   }
 
   private saveVoiceprint(data: VoiceprintData): void {
-    fs.mkdirSync(path.dirname(this.voiceprintPath), { recursive: true });
-    fs.writeFileSync(this.voiceprintPath, JSON.stringify(data, null, 2), 'utf8');
+    saveEncryptedVoiceprint(this.voiceprintPath, data);
     this.cachedVoiceprint = data;
   }
 
@@ -456,6 +445,7 @@ export class VoiceLockService {
         outIdx++;
       }
     }
+    applyEdgeFade(out, keptSamples, sampleRate, bytesPerSample);
     return { ok: true, pcm: out, keptRatio, scores, minScore, maxScore };
   }
 

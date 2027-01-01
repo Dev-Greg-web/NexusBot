@@ -1,3 +1,4 @@
+import { readZipEntriesFromFile } from '../../shared/utils/zipReader.ts';
 import { resolvePythonBin } from '../../shared/utils/pythonBin.ts';
 import { execFileSync } from 'node:child_process';
 import { closeSync, existsSync, openSync, readSync, statSync } from 'node:fs';
@@ -109,28 +110,11 @@ export function verifyXlsxFile(filePath: string): { valid: boolean; sheetCount: 
     };
   }
   try {
-    const psScript = `
-[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-Add-Type -AssemblyName System.IO.Compression.FileSystem
-$zip = [System.IO.Compression.ZipFile]::OpenRead($env:NEXUS_XLSX_PATH)
-try {
-  $wb = $zip.GetEntry('xl/workbook.xml')
-  if (-not $wb) { Write-Error 'Missing xl/workbook.xml'; exit 2 }
-  $sheets = @($zip.Entries | Where-Object { $_.FullName -match '^xl/worksheets/sheet\\d+\\.xml$' })
-  Write-Output $sheets.Count
-} finally { $zip.Dispose() }
-`;
-    const raw = execFileSync(
-      'powershell.exe',
-      ['-NoProfile', '-NonInteractive', '-Command', psScript],
-      {
-        env: { ...process.env, NEXUS_XLSX_PATH: filePath },
-        encoding: 'utf8',
-        timeout: 15_000,
-        windowsHide: true,
-      },
-    ).trim();
-    const sheetCount = Math.max(0, Number.parseInt(raw, 10) || 0);
+    const { entries } = readZipEntriesFromFile(filePath);
+    if (!entries.some((e) => e.name === 'xl/workbook.xml')) {
+      return { valid: false, sheetCount: 0, reason: 'Failed to read XLSX contents: Missing xl/workbook.xml' };
+    }
+    const sheetCount = entries.filter((e) => /^xl\/worksheets\/sheet\d+\.xml$/.test(e.name)).length;
     if (sheetCount === 0) {
       return { valid: false, sheetCount: 0, reason: 'XLSX archive contains no worksheets.' };
     }

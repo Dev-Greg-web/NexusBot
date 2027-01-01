@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import type { VideoStylePreset } from '../../../../../modules/motion-studio/videoStylePresets';
+import type { VideoStylePreset } from '../../../../../shared/motion/videoStylePresets';
 import type {
   GeminiBackgroundMode,
   GeminiCaptionStyle,

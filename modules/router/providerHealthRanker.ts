@@ -1,4 +1,6 @@
 import type { ProviderId } from '../../shared/contracts/types.ts';
+import { getRuntimeConfig } from '../../shared/config/runtimeMode.ts';
+import { checkAgyAvailability, getAgyQuotaSettings } from './agyQuotaTracker.ts';
 
 export type HealthErrorCategory = 'timeout' | 'rate_limit' | '503' | '404' | 'deprecated' | 'other';
 
@@ -141,16 +143,22 @@ export function rankCandidates<T extends { provider: ProviderId; modelId: string
         return oa - ob;
       });
 
+  const agyPriority =
+    !getRuntimeConfig().isCloud &&
+    getAgyQuotaSettings(nowMs).prioritizeAgyBeforeApi &&
+    checkAgyAvailability(nowMs).allowed;
+
   const score = (c: T): number => {
     const m = metrics.get(makeKey(c.provider, c.modelId));
     const total = m ? m.successCount + m.failureCount : 0;
     const successRate = total > 0 ? m!.successCount / total : 0.85;
     const ttft = m ? m.ewmaTtftMs : 1800;
     // Strict Free Pool order: concrete cloud models -> openrouter/free -> antigravity -> ollama (local last resort)
+    // When prioritizeAgyBeforeApi is enabled in local mode and agy is healthy, boost antigravity ahead of API keys.
     const genericPenalty = isGenericFreeRouter(c.provider, c.modelId)
       ? 10_000
       : c.provider === 'antigravity'
-        ? 15_000
+        ? (agyPriority ? -5_000 : 15_000)
         : c.provider === 'ollama'
           ? 25_000
           : 0;

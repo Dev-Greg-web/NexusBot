@@ -1,4 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { isCloudPostgresActive } from '../../shared/database/cloud/cloudDatabase.ts';
+import { getRuntimeConfig, unavailableInCloudPayload } from '../../shared/config/runtimeMode.ts';
 import { getDatabase } from '../../shared/database/db/connection.ts';
 import {
   deleteConnectorSecrets,
@@ -35,6 +37,11 @@ export async function handleConnectorRoutes(
   sendJson: SendJson,
 ): Promise<boolean> {
   if (!pathname.startsWith('/api/connectors')) return false;
+  const isCloud = getRuntimeConfig().isCloud || isCloudPostgresActive();
+  if (isCloud) {
+    sendJson(res, 503, unavailableInCloudPayload('connectors', 'Local connectors and mcp_stdio processes (npx/uvx/python) are unavailable in cloud mode.'));
+    return true;
+  }
   const repo = new ConnectorRepository(getDatabase());
 
   if (method === 'GET' && pathname === '/api/connectors') {

@@ -7,6 +7,7 @@ import { deduplicatePreviewModels, isDeprecatedModel } from '../../../shared/pro
 import { fetchOpenRouterModels, testOpenRouterConnection } from '../../../shared/providers/openrouter.ts';
 import { deleteSecret, getSecret, getSecretMeta, setSecret, withVaultLock } from '../../../shared/security/secrets.ts';
 import { updateModelCatalogCache } from '../../../modules/tasks/modelCapabilities.ts';
+import { clearAgyCooldown, getAgyQuotaStatus, updateAgyQuotaSettings } from '../../../modules/router/agyQuotaTracker.ts';
 import type { CatalogModel, ProviderId, ProviderStatus, SecretProviderId } from '../../../shared/contracts/types.ts';
 import { handleCustomProviderRoutes } from './customProviderRoutes.ts';
 
@@ -77,6 +78,20 @@ export async function handleProviderRoutes(
   if (await handleCustomProviderRoutes(method, path, req, res, readJsonBody, sendJson)) return true;
   if (method === 'GET' && path === '/api/providers/status') {
     sendJson(res, 200, { providers: await buildProvidersStatus() });
+    return true;
+  }
+
+  if (method === 'GET' && path === '/api/providers/agy/quota') {
+    sendJson(res, 200, getAgyQuotaStatus());
+    return true;
+  }
+  if (method === 'PUT' && path === '/api/providers/agy/quota') {
+    const body = await readJsonBody(req);
+    sendJson(res, 200, updateAgyQuotaSettings(body));
+    return true;
+  }
+  if (method === 'POST' && path === '/api/providers/agy/cooldown/clear') {
+    sendJson(res, 200, clearAgyCooldown());
     return true;
   }
 

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { CalendarClock, X } from 'lucide-react';
 import { apiFetch } from '../../utils/apiClient';
+import { ScheduleFrequencyPicker } from '../schedules/ScheduleFrequencyPicker';
 
 interface ScheduleTaskPopoverProps {
   initialPrompt: string;
@@ -47,19 +48,14 @@ export function ScheduleTaskPopover({ initialPrompt, onClose, onScheduled }: Sch
           <X className="h-3.5 w-3.5" />
         </button>
       </div>
-      <div className="grid gap-2 sm:grid-cols-[1fr_140px]">
+      <div className="space-y-2">
         <input
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="Nazwa zadania"
-          className="rounded-lg border border-white/[0.08] bg-[#0A0A0C] px-2.5 py-1.5 text-zinc-100 outline-none focus:border-[#3B82F6]/60"
+          className="w-full rounded-lg border border-white/[0.08] bg-[#0A0A0C] px-2.5 py-1.5 text-zinc-100 outline-none focus:border-[#3B82F6]/60"
         />
-        <input
-          value={cron}
-          onChange={(e) => setCron(e.target.value)}
-          placeholder="0 9 * * *"
-          className="rounded-lg border border-white/[0.08] bg-[#0A0A0C] px-2.5 py-1.5 font-mono text-zinc-100 outline-none focus:border-[#3B82F6]/60"
-        />
+        <ScheduleFrequencyPicker value={cron} onChange={setCron} compact />
       </div>
       {err && <p className="mt-1.5 text-[11px] text-rose-300">{err}</p>}
       <div className="mt-2.5 flex justify-end gap-1.5">

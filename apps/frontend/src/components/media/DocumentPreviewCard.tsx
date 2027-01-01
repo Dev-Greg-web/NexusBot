@@ -1,5 +1,6 @@
 import React from 'react';
 import { Download, ExternalLink, FileSpreadsheet, FileText, Presentation } from 'lucide-react';
+import { downloadViaApi } from '../../utils/apiClient';
 import { formatBytes, getMediaDownloadUrl, type MediaAsset } from '../../utils/mediaVaultApi.ts';
 import { MarkdownRenderer } from '../chat/MarkdownRenderer.tsx';
 
@@ -65,15 +66,14 @@ export const DocumentFallbackCard: React.FC<DocumentFallbackCardProps> = ({ asse
           <Download className="h-3.5 w-3.5" />
           Pobierz plik
         </button>
-        <a
-          href={getMediaDownloadUrl(asset.id)}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-xs font-medium text-zinc-200 hover:bg-white/10"
+        <button
+          type="button"
+          onClick={() => { void downloadViaApi(getMediaDownloadUrl(asset.id), asset.filename).catch(() => {}); }}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-xs font-medium text-zinc-200 hover:bg-white/10 cursor-pointer"
         >
           <ExternalLink className="h-3.5 w-3.5" />
           Otwórz
-        </a>
+        </button>
       </div>
     </div>
   );

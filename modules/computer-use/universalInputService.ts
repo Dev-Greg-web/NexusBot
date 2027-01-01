@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { resolvePythonBin } from '../../shared/utils/pythonBin.ts';
 import path from 'node:path';
 import type { ComputerToolResult, NormalizedComputerTool } from '../../shared/contracts/computerUseTypes.ts';
 import { killSwitch } from '../../shared/security/killSwitch.ts';
@@ -59,7 +60,7 @@ function runPythonInputHelper(command: Record<string, unknown>, signal?: AbortSi
       return;
     }
 
-    const pythonCmd = process.platform === 'win32' ? 'python' : 'python3';
+    const pythonCmd = resolvePythonBin();
     const child = spawn(pythonCmd, [HELPER_PATH, JSON.stringify(command)], {
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,

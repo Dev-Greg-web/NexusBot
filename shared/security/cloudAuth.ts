@@ -160,8 +160,8 @@ export function authorizeCloudRequest(
     const isMutating = method === 'POST' || method === 'PUT' || method === 'PATCH' || method === 'DELETE';
     if (isMutating) {
       const csrf = getHeader(req, CLOUD_CSRF_HEADER);
-      if (csrf && !safeEqual(csrf, session.csrfToken)) {
-        return { ok: false, status: 403, error: 'Invalid CSRF token.' };
+      if (!csrf || !safeEqual(csrf, session.csrfToken)) {
+        return { ok: false, status: 403, error: 'Missing or invalid CSRF token.' };
       }
     }
     return { ok: true };

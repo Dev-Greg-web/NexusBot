@@ -1,5 +1,4 @@
-import { execFileSync } from 'node:child_process';
-import { buildSanitizedProcessEnv } from '../../shared/security/processEnv.ts';
+import { extractZipEntryBuffer, readZipEntriesFromFile, stripXmlToText } from '../../shared/utils/zipReader.ts';
 import { existsSync, openSync, readSync, closeSync, statSync } from 'node:fs';
 import type { DatabaseSync } from 'node:sqlite';
 import { SqliteTaskRepository } from '../tasks/sqliteTaskRepo.ts';
@@ -57,30 +56,13 @@ export function verifyDocxFile(
     };
   }
   try {
-    const psScript = `
-[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-Add-Type -AssemblyName System.IO.Compression.FileSystem
-$zip = [System.IO.Compression.ZipFile]::OpenRead($env:NEXUS_DOCX_PATH)
-try {
-  $entry = $zip.GetEntry('word/document.xml')
-  if (-not $entry) { Write-Error 'Missing word/document.xml'; exit 2 }
-  $sr = New-Object System.IO.StreamReader($entry.Open())
-  try {
-    $xml = $sr.ReadToEnd()
-    $null = [xml]$xml
-    [System.Net.WebUtility]::HtmlDecode(($xml -replace '<[^>]+>', ''))
-  } finally { $sr.Dispose() }
-} finally { $zip.Dispose() }
-`;
-    const extracted = execFileSync(
-      'powershell.exe',
-      ['-NoProfile', '-NonInteractive', '-Command', psScript],
-      {
-        env: buildSanitizedProcessEnv({ NEXUS_DOCX_PATH: filePath }),
-        encoding: 'utf8',
-        timeout: 15_000,
-      },
-    ).trim();
+    const { buf, entries } = readZipEntriesFromFile(filePath);
+    const entry = entries.find((e) => e.name === 'word/document.xml');
+    if (!entry) {
+      return { valid: false, extractedText: '', reason: 'Failed to read DOCX contents: Missing word/document.xml' };
+    }
+    const xml = extractZipEntryBuffer(buf, entry).toString('utf8');
+    const extracted = stripXmlToText(xml);
     if (expectedText && !extracted.includes(expectedText)) {
       return {
         valid: false,
@@ -131,40 +113,18 @@ export function verifyPptxFile(
     };
   }
   try {
-    const psScript = `
-[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-Add-Type -AssemblyName System.IO.Compression.FileSystem
-$zip = [System.IO.Compression.ZipFile]::OpenRead($env:NEXUS_PPTX_PATH)
-try {
-  $slides = @($zip.Entries | Where-Object { $_.FullName -match '^ppt/slides/slide\\d+\\.xml$' } | Sort-Object FullName)
-  if ($slides.Count -eq 0) { Write-Error 'Missing ppt/slides/slide*.xml'; exit 2 }
-  $sb = New-Object System.Text.StringBuilder
-  foreach ($entry in $slides) {
-    $sr = New-Object System.IO.StreamReader($entry.Open())
-    try {
-      $xml = $sr.ReadToEnd()
-      $txt = [System.Net.WebUtility]::HtmlDecode(($xml -replace '<[^>]+>', ' '))
-      [void]$sb.AppendLine($txt)
-    } finally { $sr.Dispose() }
-  }
-  $cleanText = ($sb.ToString() -replace '[\\x00-\\x1F]+', ' ').Trim()
-  ConvertTo-Json -InputObject @{ slideCount = $slides.Count; text = $cleanText } -Compress
-} finally { $zip.Dispose() }
-`;
-    const raw = execFileSync(
-      'powershell.exe',
-      ['-NoProfile', '-NonInteractive', '-Command', psScript],
-      {
-        env: buildSanitizedProcessEnv({ NEXUS_PPTX_PATH: filePath }),
-        encoding: 'utf8',
-        timeout: 15_000,
-        windowsHide: true,
-      },
-    ).trim();
-    const sanitizedRaw = raw.replace(/[\u0000-\u001f]+/g, ' ');
-    const parsed = JSON.parse(sanitizedRaw) as { slideCount: number; text: string };
-    const extracted = parsed.text ?? '';
-    const slideCount = Number(parsed.slideCount) || 0;
+    const { buf, entries } = readZipEntriesFromFile(filePath);
+    const slides = entries
+      .filter((e) => /^ppt\/slides\/slide\d+\.xml$/.test(e.name))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    if (slides.length === 0) {
+      return { valid: false, slideCount: 0, extractedText: '', reason: 'Failed to read PPTX contents: Missing ppt/slides/slide*.xml' };
+    }
+    const extracted = slides
+      .map((entry) => stripXmlToText(extractZipEntryBuffer(buf, entry).toString('utf8')))
+      .join(' ')
+      .trim();
+    const slideCount = slides.length;
     if (expectedText && !extracted.includes(expectedText)) {
       return {
         valid: false,

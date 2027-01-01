@@ -18,6 +18,7 @@ import { streamOllama } from '../../shared/providers/ollama.ts';
 import { createStreamTimeoutController, STREAM_TIMEOUT_MS, TRANSIENT_COOLDOWN_SECONDS, TTFT_TIMEOUT_MS } from '../../shared/providers/timeout.ts';
 import { isZeroQuota429, runWithKeyRotation } from '../../shared/security/keyRotation.ts';
 import { resolveCandidates, type LiveCostGuard, type ModelRef } from './routerCandidates.ts';
+import { runWithAgyQuota } from './agyQuotaTracker.ts';
 import { parseCustomModelRef, streamCustomOpenAiChat } from './customOpenAiAdapter.ts';
 import { hasNextCapableCandidate, isComplexToolTask, isWeakToolCallModel, resolveStreamPolicy } from './modelSuitability.ts';
 import { resolveProviderEffort } from '../../shared/providers/effortMapping.ts';
@@ -112,7 +113,11 @@ async function runSingleCandidate(
       if (ref.provider === 'groq') return streamGroq(key, ref.modelId, messages, params, wrappedOnDelta, timeout.signal, () => timeout.markActivity(), streamTrace);
       if (ref.provider === 'openrouter') return streamOpenRouter(key, ref.modelId, messages, params, wrappedOnDelta, timeout.signal, () => timeout.markActivity(), streamTrace);
       if (ref.provider === 'ollama') return streamOllama(ref.modelId, messages, params, wrappedOnDelta, timeout.signal, () => timeout.markActivity(), streamTrace);
-      return streamAntigravity(ref.modelId, messages, wrappedOnDelta, timeout.signal, params.effort);
+      return runWithAgyQuota(() => streamAntigravity(ref.modelId, messages, wrappedOnDelta, timeout.signal, params.effort)).catch((e) => {
+        if (e instanceof ProviderCallError) throw e;
+        const meta = e as { status?: number; retryable?: boolean };
+        throw new ProviderCallError(e instanceof Error ? e.message : String(e), Boolean(meta.retryable), meta.status);
+      });
     }, () => emitted, {
       modelId: ref.modelId,
       skipKeyCooldownOn429:
@@ -328,7 +333,7 @@ export async function routeChatStream(req: RouteRequest, emit: (event: RouterEve
       const reason = classified.kind === 'emergency_stop'
         ? 'Emergency Stop active — provider recovery halted.'
         : classified.kind === 'timeout' && !(err instanceof ProviderCallError)
-          ? `Request timed out (120s) for "${label}". Click Retry or switch model.`
+          ? `Request timed out for "${label}". Click Retry or switch model.`
           : err instanceof Error ? err.message : 'Unknown provider error';
 
       if (classified.kind !== 'emergency_stop' && classified.kind !== 'cancelled') {

@@ -3,7 +3,7 @@ import { Palette, Upload } from 'lucide-react';
 import {
   VIDEO_STYLE_PRESETS,
   type VideoStylePresetId,
-} from '../../../../../modules/motion-studio/videoStylePresets';
+} from '../../../../../shared/motion/videoStylePresets';
 import { uploadStagedGeminiFileApi } from '../../utils/geminiStudioApi';
 
 interface Props {

@@ -75,7 +75,6 @@ export async function handleMediaVaultRoutes(
     pgRepo ? pgRepo.getById(id) : repo!.getById(id);
 
   if (method === 'GET' && pathname === '/api/media') {
-    if (repo) repo.deduplicateByPath();
     const opts = {
       kind: (searchParams.get('kind') as MediaKind | null) ?? undefined,
       sort: (searchParams.get('sort') as MediaSortMode | null) ?? undefined,

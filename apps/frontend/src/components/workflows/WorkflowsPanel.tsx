@@ -11,6 +11,7 @@ import { WorkflowNodeCard, type CanvasNode } from './WorkflowNodeCard.tsx';
 import { WorkflowNodeFocusModal } from './WorkflowNodeFocusModal.tsx';
 import { WorkflowChangePreview } from './WorkflowChangePreview.tsx';
 import { WorkflowRevisionsDrawer } from './WorkflowRevisionsDrawer.tsx';
+import { WorkflowTabsBar } from './WorkflowTabsBar.tsx';
 import { WorkflowsTopBar } from './WorkflowsTopBar.tsx';
 import { WorkflowAiBar } from './WorkflowAiBar.tsx';
 import { WorkflowEdgeInsertModal } from './WorkflowEdgeInsertModal.tsx';
@@ -219,7 +220,7 @@ export const WorkflowsPanel: React.FC<{ onClose?: () => void; activeWorkspace?: 
         onLoadWorkflow={(wf) => { setLastSavedWorkflowId(wf.id); openTab({ id: `tab-${Date.now().toString(36)}`, name: wf.name, savedId: wf.id, nodes: hydrateSavedNodes(wf.graph?.nodes), edges: (wf.graph?.edges ?? []) as unknown as WorkflowGraphEdge[] }); }}
         onOpenTemplate={(tpl: WorkflowPresetTemplate) => openTab({ id: `tab-${Date.now().toString(36)}`, name: tpl.name, nodes: tpl.nodes.map((n) => ({ ...n })), edges: tpl.edges.map((e) => ({ ...e })) })}
         onDuplicate={() => openTab({ id: `tab-${Date.now().toString(36)}`, name: `${name} (kopia)`, nodes: nodes.map((n) => ({ ...n })), edges: edges.map((e) => ({ ...e })) })}
-        onDelete={() => { if (activeTab.savedId) deleteWorkflow(activeTab.savedId).catch(() => {}); }}
+        onDelete={() => { const id = activeTab.savedId; if (!id) return; void deleteWorkflow(id).then(() => { setWorkflows((p) => p.filter((w) => w.id !== id)); setLastSavedWorkflowId(''); updateActive((t) => ({ ...t, savedId: undefined })); }).catch(() => {}); }}
         onSave={() => { void handleSave(); }}
         canResume={Boolean(activeTab.savedId && lastRunId && nodes.some((n) => n.runState === 'failed'))}
         onResume={() => { void handleResume(); }}
@@ -227,6 +228,7 @@ export const WorkflowsPanel: React.FC<{ onClose?: () => void; activeWorkspace?: 
         onBulkDelete={bulkDelete}
         onRun={() => { const vars = extractWorkflowVariables(nodes); if (vars.length) { setVarValues((p) => Object.fromEntries(vars.map((v) => [v, p[v] ?? '']))); setVarModalVars(vars); } else { void executeRun({}); } }}
       />
+      <WorkflowTabsBar tabs={tabs} activeTabId={activeTabId} onSelect={(id) => { setActiveTabId(id); setSelectedIds([]); }} onClose={(id) => setTabs((p) => { const n = p.filter((t) => t.id !== id); if (id === activeTabId && n.length > 0) setActiveTabId(n[n.length - 1].id); return n; })} />
       {aiPreview && (
         <WorkflowChangePreview
           addedCount={aiPreview.added} updatedCount={aiPreview.updated} removedCount={aiPreview.removed} warnings={aiPreview.warnings}

@@ -7,11 +7,13 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build-windows:
     runs-on: windows-latest
+    permissions:
+      contents: read
 
     steps:
       - name: Checkout repository
@@ -63,19 +65,51 @@ jobs:
           }
           Set-Content -Path "release-notes.md" -Value $notes -Encoding UTF8
 
-      - name: Build and publish Windows NSIS installer
+      - name: Build Windows NSIS installer
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npx electron-builder --win nsis --config electron-builder.yml --publish always
+        run: npx electron-builder --win nsis --config electron-builder.yml --publish never
 
-      - name: Attach release notes to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
-        shell: pwsh
+      - name: Upload installer artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: |
+            release/*.exe
+            release/*.blockmap
+            release/latest.yml
+            release-notes.md
+          if-no-files-found: warn
+
+  release:
+    needs: build-windows
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download installer artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-installer
+          path: release-assets
+
+      - name: Publish GitHub Release
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG_NAME: ${{ github.ref_name }}
         run: |
-          if (Test-Path "release-notes.md") {
-            gh release edit $env:TAG_NAME --notes-file "release-notes.md" --generate-notes
-          }
+          shopt -s nullglob
+          files=(release-assets/*.exe release-assets/*.blockmap release-assets/latest.yml)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "No installer artifacts found to publish." >&2
+            exit 1
+          fi
+          notes_flag=(--generate-notes)
+          if [ -f release-assets/release-notes.md ]; then
+            notes_flag=(--notes-file release-assets/release-notes.md --generate-notes)
+          fi
+          gh release create "$TAG_NAME" "${files[@]}" --title "NEXUS $TAG_NAME" "${notes_flag[@]}" || \
+            gh release upload "$TAG_NAME" "${files[@]}" --clobber

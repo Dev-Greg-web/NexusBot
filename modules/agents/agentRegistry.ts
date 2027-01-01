@@ -50,7 +50,7 @@ export interface AgentMatchResult {
 
 const STOP_WORDS = new Set([
   'the', 'and', 'for', 'with', 'that', 'this', 'from', 'into', 'are', 'you',
-  'jak', 'dla', 'oraz', 'czy', 'nie', 'jest', 'zrob', 'proszę', 'proszę',
+  'jak', 'dla', 'oraz', 'czy', 'nie', 'jest', 'zrob', 'proszę',
 ]);
 
 function tokenize(text: string): string[] {
@@ -177,9 +177,11 @@ export function matchAgentsForTask(
     }
     const matchedTokens = new Set<string>();
     for (const tok of taskTokens) {
-      if (haystack.includes(tok) && !matchedTokens.has(tok)) {
+      const escaped = tok.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const boundaryRe = new RegExp(`(?<![\\p{L}\\p{N}_])${escaped}(?![\\p{L}\\p{N}_])`, 'iu');
+      if (boundaryRe.test(haystack) && !matchedTokens.has(tok)) {
         matchedTokens.add(tok);
-        score += entry.category.toLowerCase().includes(tok) ? 3 : 2;
+        score += boundaryRe.test(entry.category) ? 3 : 2;
       }
     }
     if (matchedTokens.size > 0) {

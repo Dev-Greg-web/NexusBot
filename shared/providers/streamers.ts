@@ -333,6 +333,9 @@ export async function streamAntigravity(
   signal: AbortSignal,
   requestedEffort?: ReasoningEffort,
 ): Promise<StreamResult> {
+  if (process.env.NEXUS_RUNTIME_MODE?.trim().toLowerCase() === 'cloud') {
+    throw new ProviderCallError('unavailable_in_cloud: AntiGravity CLI (agy) is disabled in cloud mode.', false, 503);
+  }
   const effortPlan = resolveProviderEffort('antigravity', modelId, requestedEffort);
   console.log(`[antigravity] model=${modelId} effort=${effortPlan.effectiveEffort} supported=${effortPlan.supported} mode=${effortPlan.mode}`);
   const prompt = messages

@@ -34,6 +34,7 @@ export function useWhisperDictation(onTranscript: (text: string) => void) {
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
+  const startingRef = useRef(false);
 
   const stopTracks = () => {
     streamRef.current?.getTracks().forEach((t) => t.stop());
@@ -48,6 +49,8 @@ export function useWhisperDictation(onTranscript: (text: string) => void) {
       setRecording(false);
       return;
     }
+    if (transcribing || startingRef.current) return;
+    startingRef.current = true;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       streamRef.current = stream;
@@ -66,10 +69,15 @@ export function useWhisperDictation(onTranscript: (text: string) => void) {
         try {
           const arrBuf = await blob.arrayBuffer();
           const audioCtx = new AudioContext();
-          const decoded = await audioCtx.decodeAudioData(arrBuf);
-          const channel = new Float32Array(decoded.getChannelData(0));
-          const sampleRate = decoded.sampleRate;
-          await audioCtx.close();
+          let channel: Float32Array;
+          let sampleRate: number;
+          try {
+            const decoded = await audioCtx.decodeAudioData(arrBuf);
+            channel = new Float32Array(decoded.getChannelData(0));
+            sampleRate = decoded.sampleRate;
+          } finally {
+            await audioCtx.close().catch(() => {});
+          }
 
           const voiceCfg = await fetchVoiceSettings().catch(() => null);
           const engine = voiceCfg?.settings.effectiveEngine ?? 'tinyasr';
@@ -120,8 +128,10 @@ export function useWhisperDictation(onTranscript: (text: string) => void) {
     } catch (err) {
       stopTracks();
       setError(formatUserFriendlyError(err instanceof Error ? err.message : 'Brak dostępu do mikrofonu.'));
+    } finally {
+      startingRef.current = false;
     }
-  }, [recording, onTranscript]);
+  }, [recording, transcribing, onTranscript]);
 
   return { recording, transcribing, status, error, toggle, clearError: () => setError(null) };
 }

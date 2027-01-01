@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { runProcessAsync } from '../../../shared/runtime/asyncExec.ts';
+import { discoverVideoEnvironment } from '../../media/video/resolveDiscovery.ts';
 import { validateApprovedPath } from '../../computer-use/localFileService.ts';
 import { pasteAndSubmitGeminiPrompt, type GeminiCdpLike } from './geminiCdpActions.ts';
 import { setChromeDownloadBehavior } from './geminiPdfDownload.ts';
@@ -149,7 +150,8 @@ async function tryFetchAudioBlobToFile(chrome: GeminiCdpLike, targetId: string, 
       const tmpMp4 = path.join(path.dirname(dest), 'lyria_source.mp4');
       fs.writeFileSync(tmpMp4, data);
       try {
-        execFileSync('ffmpeg', ['-y', '-i', tmpMp4, '-vn', '-acodec', 'libmp3lame', '-q:a', '2', dest], { stdio: 'ignore' });
+        const ffmpegBin = discoverVideoEnvironment().ffmpegPath ?? 'ffmpeg';
+        await runProcessAsync(ffmpegBin, ['-y', '-i', tmpMp4, '-vn', '-acodec', 'libmp3lame', '-q:a', '2', dest], { timeoutMs: 60_000 });
       } finally {
         try { fs.unlinkSync(tmpMp4); } catch { /* non-fatal */ }
       }

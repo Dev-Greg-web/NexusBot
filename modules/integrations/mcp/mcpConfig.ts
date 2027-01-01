@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
+import { resolvePythonBin } from '../../../shared/utils/pythonBin.ts';
 import os from 'node:os';
 
 export interface McpServerConfig {
@@ -58,7 +59,7 @@ export function resolveGoogleFlowMcpConfig(): McpServerConfig {
   const scriptExists = existsSync(scriptPath);
   return {
     id: 'google-flow',
-    command: process.platform === 'win32' ? 'python' : 'python3',
+    command: resolvePythonBin(),
     args: scriptExists ? [scriptPath] : [],
     enabled: scriptExists,
     source: scriptExists ? 'detected' : 'configured',

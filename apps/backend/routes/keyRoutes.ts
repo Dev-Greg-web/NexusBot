@@ -5,6 +5,7 @@ import { testGroqConnection } from '../../../shared/providers/groq.ts';
 import { testOllamaConnection } from '../../../shared/providers/ollama.ts';
 import { testOpenRouterConnection } from '../../../shared/providers/openrouter.ts';
 import { importEnvKeys } from '../../../shared/security/envKeyImporter.ts';
+import { clearKeyCooldown } from '../../../shared/security/keyRotation.ts';
 import {
   addApiKey,
   deleteApiKey,
@@ -93,6 +94,15 @@ export async function handleKeyRoutes(
       lastError: result.ok ? null : result.message.slice(0, 140),
     }));
     sendJson(res, 200, { ...result, keys: listKeysMeta(provider) });
+    return true;
+  }
+
+  const cooldownClearMatch = path.match(/^\/api\/providers\/([^/]+)\/keys\/([^/]+)\/cooldown\/clear$/);
+  if (method === 'POST' && cooldownClearMatch) {
+    const [, provider, keyId] = cooldownClearMatch;
+    if (!isValidProvider(provider)) { sendJson(res, 404, { error: 'Unknown provider.' }); return true; }
+    await withVaultLock(() => clearKeyCooldown(provider, keyId));
+    sendJson(res, 200, { ok: true, keys: listKeysMeta(provider), providers: await buildProvidersStatus() });
     return true;
   }
 

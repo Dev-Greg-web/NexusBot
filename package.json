@@ -16,11 +16,15 @@
     "seed:demo": "tsx scripts/seed-demo.ts",
     "demo": "node scripts/run-demo.mjs",
     "typecheck:server": "tsc -p tsconfig.server.json --noEmit",
+    "check:arch": "node scripts/check-arch.mjs",
+    "doctor": "node scripts/doctor.mjs",
     "test": "vitest run",
+    "test:quick": "vitest run --pool=threads --exclude='**/presentation*.test.ts' --exclude='**/universalToolRouter.test.ts' --exclude='**/reliabilityAcceptanceGate.test.ts' --exclude='**/*E2E*.test.ts' --exclude='**/geminiStudioWorkflow.test.ts' --exclude='**/masterReliability.test.ts' --exclude='**/integrationsAndFormats.test.ts' --exclude='**/workflowContinuation.test.ts' --exclude='**/documentDesignEngine.test.ts' --exclude='**/computeriusSpecializations.test.ts'",
     "test:fast": "vitest run --exclude='**/presentation*.test.ts' --exclude='**/universalToolRouter.test.ts' --exclude='**/reliabilityAcceptanceGate.test.ts'",
     "test:all": "vitest run --fileParallelism=false",
     "test:watch": "vitest",
     "verify:release": "node scripts/verify-release.mjs",
+    "verify:real": "node scripts/verify-real.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

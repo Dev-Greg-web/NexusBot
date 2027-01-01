@@ -1,4 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { isCloudPostgresActive } from '../../../shared/database/cloud/cloudDatabase.ts';
+import { getRuntimeConfig, unavailableInCloudPayload } from '../../../shared/config/runtimeMode.ts';
 import { getDatabase } from '../../../shared/database/db/connection.ts';
 import {
   compactMessagesContext,
@@ -38,6 +40,11 @@ export async function handleChatCompactionRoutes(
   sendJson: SendJson,
   searchParams: URLSearchParams,
 ): Promise<boolean> {
+  if (!pathname.startsWith('/api/chat/compaction') && !/^\/api\/chat\/threads\/[^/]+\/compact$/.test(pathname)) return false;
+  if (getRuntimeConfig().isCloud || isCloudPostgresActive()) {
+    sendJson(res, 503, unavailableInCloudPayload('chat_compaction', 'Chat compaction settings require local SQLite storage and are unavailable in cloud mode.'));
+    return true;
+  }
   if (method === 'GET' && pathname === '/api/chat/compaction/settings') {
     const db = getDatabase();
     sendJson(res, 200, { settings: getCompactionSettings(db) });

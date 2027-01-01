@@ -1,4 +1,6 @@
 import type {
+  AgyQuotaSettings,
+  AgyQuotaStatus,
   ApiKeyMeta,
   BotAiConfig,
   CatalogModel,
@@ -84,6 +86,30 @@ export async function removeProviderKey(provider: ProviderId, keyId: string): Pr
 
 export async function testProviderKey(provider: ProviderId, keyId: string): Promise<TestConnectionResult & { keys: ApiKeyMeta[] }> {
   const res = await apiFetch(`/api/providers/${provider}/keys/${encodeURIComponent(keyId)}/test`, { method: 'POST' });
+  return parseJson(res);
+}
+
+export async function clearProviderKeyCooldown(provider: ProviderId, keyId: string): Promise<ApiKeyMeta[]> {
+  const res = await apiFetch(`/api/providers/${provider}/keys/${encodeURIComponent(keyId)}/cooldown/clear`, { method: 'POST' });
+  return (await parseJson<{ keys: ApiKeyMeta[] }>(res)).keys;
+}
+
+export async function fetchAgyQuota(): Promise<AgyQuotaStatus> {
+  const res = await apiFetch('/api/providers/agy/quota');
+  return parseJson(res);
+}
+
+export async function saveAgyQuota(patch: Partial<AgyQuotaSettings>): Promise<AgyQuotaStatus> {
+  const res = await apiFetch('/api/providers/agy/quota', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(patch),
+  });
+  return parseJson(res);
+}
+
+export async function clearAgyCooldownApi(): Promise<AgyQuotaStatus> {
+  const res = await apiFetch('/api/providers/agy/cooldown/clear', { method: 'POST' });
   return parseJson(res);
 }
 

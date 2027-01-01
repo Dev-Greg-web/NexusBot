@@ -2,6 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, Server } from 'node:http';
 import type { Duplex } from 'node:stream';
 import WebSocket, { WebSocketServer } from 'ws';
+import { getRuntimeConfig, unavailableInCloudPayload } from '../../shared/config/runtimeMode.ts';
 import { getOrCreateCompanionToken, hasValidCompanionToken } from '../../shared/security/companionAuth.ts';
 import { validateSessionCookie } from '../../shared/security/sessionAuth.ts';
 import { isRecord, type LiveWsClientMessage, type LiveWsServerMessage } from './liveTypes.ts';
@@ -218,6 +219,17 @@ export function attachLiveWsServer(options: LiveWsServerOptions): LiveWsServerHa
       return;
     }
     if (pathname !== wsPath) return;
+
+    if (getRuntimeConfig().isCloud) {
+      const body = JSON.stringify(
+        unavailableInCloudPayload('NEXUS Live WebSocket', 'NEXUS Live WebSocket is unavailable in cloud mode.'),
+      );
+      socket.write(
+        `HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: ${Buffer.byteLength(body)}\r\n\r\n${body}`,
+      );
+      socket.destroy();
+      return;
+    }
 
     const addr = options.server.address();
     const serverPort = addr && typeof addr === 'object' ? addr.port : undefined;

@@ -102,14 +102,24 @@ export async function buildZipFromAssets(
   assets: MediaAssetRecord[],
   storage: StorageAdapter,
 ): Promise<Buffer> {
+  const estTotal = assets.reduce((sum, a) => sum + (Number.isFinite(a.sizeBytes) ? Math.max(0, a.sizeBytes) : 0), 0);
+  if (estTotal > MAX_ARCHIVE_BYTES) {
+    throw new Error(`Archive exceeds maximum size limit (${Math.round(MAX_ARCHIVE_BYTES / (1024 * 1024))} MB).`);
+  }
   const entries: Array<{ name: string; data: Buffer }> = [];
   const usedNames = new Map<string, number>();
+  let totalRead = 0;
 
   for (const asset of assets) {
     if (!(await storage.exists(asset.relativePath))) continue;
     const chunks: Buffer[] = [];
     for await (const chunk of await storage.getStream(asset.relativePath)) {
-      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      totalRead += buf.byteLength;
+      if (totalRead > MAX_ARCHIVE_BYTES) {
+        throw new Error(`Archive exceeds maximum size limit (${Math.round(MAX_ARCHIVE_BYTES / (1024 * 1024))} MB).`);
+      }
+      chunks.push(buf);
     }
     const baseName = sanitizeFilename(asset.filename);
     const seen = usedNames.get(baseName) ?? 0;
