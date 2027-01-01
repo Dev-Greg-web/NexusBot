@@ -10,6 +10,8 @@ import {
   subscribeMotionJob,
   updateMotionJobStage,
 } from './motionJobStore.ts';
+import { handleGeminiStudioRoutes } from './geminiStudioRoutes.ts';
+import { handleMotionProjectRoutes } from './motionStudioProjectRoutes.ts';
 import { runMotionStudioJob } from './motionStudioRunner.ts';
 import {
   DEFAULT_MOTION_EFFORT,
@@ -100,6 +102,9 @@ function parseGenerateRequest(body: Record<string, unknown>): { ok: true; value:
     : DEFAULT_MOTION_EFFORT;
   const maxIterRaw = Number(body.maxVisionIterations ?? 3);
   const maxVisionIterations = Number.isFinite(maxIterRaw) ? Math.max(1, Math.min(3, Math.round(maxIterRaw))) : 3;
+  const projectId = typeof body.projectId === 'string' && body.projectId.trim() ? body.projectId.trim() : undefined;
+  const musicPath = typeof body.musicPath === 'string' && body.musicPath.trim() ? body.musicPath.trim() : undefined;
+  const segmented = body.segmented === true;
 
   return {
     ok: true,
@@ -114,6 +119,9 @@ function parseGenerateRequest(body: Record<string, unknown>): { ok: true; value:
       modelId,
       effort,
       maxVisionIterations,
+      projectId,
+      musicPath,
+      segmented,
     },
   };
 }
@@ -128,6 +136,13 @@ export async function handleMotionStudioRoutes(
   searchParams: URLSearchParams,
 ): Promise<boolean> {
   if (!pathname.startsWith('/api/motion')) return false;
+
+  if (await handleMotionProjectRoutes(method, pathname, req, res, readJsonBody, sendJson)) {
+    return true;
+  }
+  if (await handleGeminiStudioRoutes(method, pathname, req, res, readJsonBody, sendJson)) {
+    return true;
+  }
 
   if (method === 'POST' && pathname === '/api/motion/generate') {
     if (getRuntimeConfig().isCloud) {

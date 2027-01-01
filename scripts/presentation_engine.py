@@ -2114,6 +2114,10 @@ def cmd_render_previews(file_path: str, output_dir: str, width: int, height: int
 
 
 def main() -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    if hasattr(sys.stderr, "reconfigure"):
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(description="NEXUS Presentation Design Engine")
     sub = parser.add_subparsers(dest="cmd", required=True)
 

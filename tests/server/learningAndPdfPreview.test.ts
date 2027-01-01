@@ -105,14 +105,14 @@ describe('PDF Inline Preview, Workflow Quiz Node & Unique DAG Execution', () => 
       });
       expect(inlineRes.status).toBe(200);
       expect(inlineRes.headers.get('content-type')).toBe('application/pdf');
-      expect(inlineRes.headers.get('content-disposition')).toBe('inline; filename="raport.pdf"');
+      expect(inlineRes.headers.get('content-disposition')).toBe('inline; filename="raport.pdf"; filename*=UTF-8\'\'raport.pdf');
 
       const dlRes = await fetch(`${baseUrl}/api/media/${doc.id}/download`, {
         headers: { Cookie: cookie },
       });
       expect(dlRes.status).toBe(200);
       expect(dlRes.headers.get('content-type')).toBe('application/pdf');
-      expect(dlRes.headers.get('content-disposition')).toBe('attachment; filename="raport.pdf"');
+      expect(dlRes.headers.get('content-disposition')).toBe('attachment; filename="raport.pdf"; filename*=UTF-8\'\'raport.pdf');
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }

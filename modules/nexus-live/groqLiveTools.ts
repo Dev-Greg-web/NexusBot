@@ -6,6 +6,7 @@ import { executeLiveInstantAction } from './liveInstantActions.ts';
 import { updateLiveContextFromTool } from './liveContextState.ts';
 import { executeLiveSystemTool } from './liveSystemTools.ts';
 import { handoffLiveToOrchestrator } from './liveOrchestratorHandoff.ts';
+import { cancelOrchestratorTasks } from './liveCancelTasks.ts';
 import type { LiveSessionManager } from './liveSessionManager.ts';
 import { editReel } from './reelsEditorService.ts';
 
@@ -149,6 +150,14 @@ export const LIVE_GROQ_TOOLS = [
   {
     type: 'function',
     function: {
+      name: 'cancel_orchestrator_tasks',
+      description: 'Natychmiast przerywa bieżący TTS i anuluje aktywne/oczekujące zadania z tej sesji w Orchestratorze i taskWorker.',
+      parameters: { type: 'object', properties: {} },
+    },
+  },
+  {
+    type: 'function',
+    function: {
       name: 'system_volume',
       description: 'Steruje głośnością systemową Windows (up, down, mute, toggle_mute, set).',
       parameters: {
@@ -241,7 +250,7 @@ const FAST_TERMINAL_TOOLS = new Set([
   'browser_go_back', 'browser_reload', 'browser_scroll', 'browser_media_control',
   'browser_select_youtube_result', 'browser_search_youtube', 'browser_click_text', 'browser_type',
   'desktop_open_app', 'desktop_close_app', 'desktop_focus_window', 'desktop_press_keys',
-  'desktop_mouse_at_cursor', 'fs_mkdir', 'fs_write_file', 'delegate_visual_task',
+  'desktop_mouse_at_cursor', 'fs_mkdir', 'fs_write_file', 'delegate_visual_task', 'cancel_orchestrator_tasks',
   'system_volume', 'system_window_layout', 'system_status', 'browser_fill_credentials',
 ]);
 
@@ -279,7 +288,7 @@ export async function executeLiveGroqTool(
     onDelegateVisualTask?: (instruction: string) => { ok: boolean; summary: string };
   },
 ): Promise<{ ok: boolean; summary: string; data?: unknown }> {
-  if (killSwitch.isStopped()) return { ok: false, summary: 'Emergency Stop aktywny — zablokowano akcję na komputerze.' };
+  if (killSwitch.isStopped()) return { ok: false, summary: 'Zablokowano przez Emergency Stop — wyłącz go na górnym pasku, aby wznowić.' };
 
   const needsDesktopLock = PHYSICAL_DESKTOP_TOOLS.has(name);
   const lockOwner = `live:${ctx.sessionManager?.getSnapshot().sessionId ?? 'session'}`;
@@ -373,6 +382,13 @@ export async function executeLiveGroqTool(
           language: args.language === 'pl' || args.language === 'en' ? args.language : 'auto',
         });
         break;
+      case 'cancel_orchestrator_tasks': {
+        result = cancelOrchestratorTasks({
+          sessionId: ctx.sessionManager?.getSnapshot().sessionId ?? undefined,
+          onAbortTts: () => ctx.sessionManager?.abortActiveTurn('cancel_orchestrator_tasks'),
+        });
+        break;
+      }
       case 'delegate_visual_task': {
         const instruction = String(args.instruction ?? '').trim();
         if (!instruction) {

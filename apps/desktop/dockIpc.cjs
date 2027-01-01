@@ -267,6 +267,26 @@ function registerCompanionIpc({
     completionToast.setPaused(Boolean(paused));
     return true;
   });
+
+  ipcMain.handle('dock:gemini-guide-action', async (e, payload) => {
+    assertDockSender(e);
+    const action = typeof payload?.action === 'string' ? payload.action : '';
+    const projectId = typeof payload?.projectId === 'string' ? payload.projectId.trim() : '';
+    if (action === 'dismiss') { state.geminiGuide = null; pushState(); return { ok: true }; }
+    if (action === 'open_nexus') { openNexusLink(); return { ok: true }; }
+    if (action === 'resume_auth' && projectId) {
+      await client._req('POST', `/api/motion/gemini-web/${encodeURIComponent(projectId)}/resume-auth`, { reload: true });
+      return { ok: true };
+    }
+    if (action === 'copy_lyria_prompt' && projectId) {
+      const data = await client._req('GET', `/api/motion/gemini-web/workflows/${encodeURIComponent(projectId)}`);
+      const text = data?.workflow?.musicPrompt;
+      if (!text) return { ok: false, error: 'Brak promptu Lyria 3.5 w projekcie.' };
+      require('electron').clipboard.writeText(String(text));
+      return { ok: true, copied: true };
+    }
+    return { ok: false, error: 'Nieznana akcja przewodnika.' };
+  });
 }
 
 module.exports = { registerCompanionIpc };

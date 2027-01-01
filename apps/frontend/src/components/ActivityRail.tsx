@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import {
-  Activity, Bell, CalendarClock, ChevronsLeft, ChevronsRight, Command, FolderOpen, GitBranch, GraduationCap,
+  Activity, Bell, CalendarClock, ChevronsLeft, ChevronsRight, Clapperboard, Command, FolderOpen, GitBranch, GraduationCap,
   MessageSquare, Monitor, Moon, OctagonAlert, Radar, Settings, ShieldCheck, Sun,
 } from 'lucide-react';
 import type { ThemeMode } from '../types/bot';
 import { NexusLogo } from './NexusLogo';
 
-export type ActiveAppView = 'chat' | 'workflows' | 'mission' | 'media' | 'learning' | 'schedules' | 'pulse' | 'computer';
+export type ActiveAppView = 'chat' | 'workflows' | 'mission' | 'media' | 'studio' | 'learning' | 'schedules' | 'pulse' | 'computer';
 
 interface ActivityRailProps {
   activeView: ActiveAppView;
@@ -30,6 +30,7 @@ const NAV_ITEMS: Array<{ id: ActiveAppView; label: string; Icon: typeof MessageS
   { id: 'workflows', label: 'Workflows', Icon: GitBranch },
   { id: 'mission', label: 'Mission Control', Icon: Radar },
   { id: 'media', label: 'Media Vault', Icon: FolderOpen },
+  { id: 'studio', label: 'Video Studio', Icon: Clapperboard },
   { id: 'learning', label: 'Nauka', Icon: GraduationCap },
   { id: 'schedules', label: 'Zaplanowane', Icon: CalendarClock },
   { id: 'pulse', label: 'Pulse', Icon: Activity },

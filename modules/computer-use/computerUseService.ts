@@ -214,7 +214,7 @@ class ComputerUseService {
   async executeTool(params: { agent: AgentRecord; toolName: string; args?: Record<string, unknown>; taskId?: string; executionId?: string; signal?: AbortSignal; userApproved?: boolean; guiOnly?: boolean; beforeDispatch?: (meta: { toolName: string; mutating: boolean }) => void }): Promise<ComputerToolResult> {
     const started = Date.now(); const args = params.args ?? {}; const taskId = params.taskId ?? this.currentTaskId ?? undefined;
     const guessedSource = resolveToolSource(params.toolName);
-    if (killSwitch.isStopped()) return this.recordBlocked({ agent: params.agent, toolName: params.toolName, source: guessedSource, args, taskId, error: killSwitch.getState().reason ? `Emergency Stop is active (${killSwitch.getState().reason}). Action blocked.` : 'Emergency Stop is active. Action blocked.', started });
+    if (killSwitch.isStopped()) return this.recordBlocked({ agent: params.agent, toolName: params.toolName, source: guessedSource, args, taskId, error: killSwitch.getState().reason ? `Zablokowano przez Emergency Stop (${killSwitch.getState().reason}) — wyłącz go na górnym pasku, aby wznowić.` : 'Zablokowano przez Emergency Stop — wyłącz go na górnym pasku, aby wznowić.', started });
     const combinedExternal = params.signal ? AbortSignal.any([params.signal, this.sessionAbortController.signal]) : this.sessionAbortController.signal;
     try {
       const execute = (epoch: number, signal: AbortSignal) => this.executeToolAuthorized({ ...params, args, taskId, started, expectedEpoch: epoch, signal });

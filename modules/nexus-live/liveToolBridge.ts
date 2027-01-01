@@ -5,6 +5,7 @@ import { desktopControlArbiter } from '../../shared/desktop-control/desktopContr
 import { killSwitch } from '../../shared/security/killSwitch.ts';
 import type { AgentRecord } from '../../shared/database/repositories/interfaces.ts';
 import { taskResourceCoordinator } from '../tasks/taskResourceCoordinator.ts';
+import { cancelOrchestratorTasks, type CancelOrchestratorTasksResult } from './liveCancelTasks.ts';
 import type { LiveAnnotation } from './liveTypes.ts';
 
 export type LiveToolErrorCode = 'CONSENT_REQUIRED' | 'DESKTOP_BUSY_NORMAL_MODE' | 'EMERGENCY_STOP_ACTIVE' | 'ABORTED' | 'TOOL_ERROR';
@@ -125,6 +126,11 @@ export class LiveToolBridge {
     this.activeAbort = null;
   }
 
+  cancelOrchestratorTasks(onAbortTts?: () => void): CancelOrchestratorTasksResult {
+    this.abortActive('cancel_orchestrator_tasks');
+    return cancelOrchestratorTasks({ sessionId: this.sessionId, onAbortTts });
+  }
+
   releaseDesktop(reason = 'Live session released desktop lock.'): void {
     if (this.desktopLockHeld) {
       this.deps.resourceCoordinator.release(this.lockOwnerId);
@@ -147,7 +153,7 @@ export class LiveToolBridge {
     const mutating = isMutatingComputerTool(params.toolName);
 
     if (this.deps.killSwitch.isStopped()) {
-      return this.fail(params.toolName, 'blocked', 'EMERGENCY_STOP_ACTIVE', this.deps.killSwitch.getState().reason ?? 'Emergency Stop is active.', started);
+      return this.fail(params.toolName, 'blocked', 'EMERGENCY_STOP_ACTIVE', this.deps.killSwitch.getState().reason ? `Zablokowano przez Emergency Stop (${this.deps.killSwitch.getState().reason}) — wyłącz go na górnym pasku, aby wznowić.` : 'Zablokowano przez Emergency Stop — wyłącz go na górnym pasku, aby wznowić.', started);
     }
     if (params.signal?.aborted) {
       return this.fail(params.toolName, 'cancelled', 'ABORTED', 'Action cancelled before dispatch.', started);

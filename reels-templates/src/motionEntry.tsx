@@ -4,7 +4,7 @@ import { MotionFonts } from './motionFonts';
 
 export type MotionCanvasAspect = '9:16' | '16:9' | '1:1';
 
-export interface MotionCanvasProps {
+export interface MotionCanvasProps extends Record<string, unknown> {
   aspectRatio: MotionCanvasAspect;
   durationSec: 6 | 10 | 15 | 30;
   fps: 30 | 60;

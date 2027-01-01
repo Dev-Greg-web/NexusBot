@@ -237,6 +237,7 @@ describe('NEXUS Motion Studio (Cinematic Scene IR)', () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-motion-ir-'));
     const stages: string[] = [];
     const deps: MotionRunnerDeps = {
+      projectsBaseDir: path.join(tmpDir, 'video-projects'),
       isCloud: () => false,
       directSceneIr: vi.fn(async () => ({ ir: VALID_IR, provider: 'gemini', modelId: 'gemini-4-neon', repairAttempts: 0 })),
       prepareCinematicWorkspace: () => makeFakeWorkspace(tmpDir, 540, 960),

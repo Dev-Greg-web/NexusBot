@@ -67,7 +67,7 @@ export async function handleComputerUseRoutes(
 
   if (method === 'POST' && path === '/api/computer-use/start') {
     if (killSwitch.isStopped()) {
-      sendJson(res, 423, { ok: false, error: 'Emergency Stop is active. Release Emergency Stop first.', status: computerUseService.getStatus() });
+      sendJson(res, 423, { ok: false, error: 'Zablokowano przez Emergency Stop — wyłącz go na górnym pasku, aby wznowić.', status: computerUseService.getStatus() });
       return true;
     }
     try {
@@ -92,7 +92,7 @@ export async function handleComputerUseRoutes(
 
   if (method === 'POST' && path === '/api/computer-use/reconnect') {
     if (killSwitch.isStopped()) {
-      sendJson(res, 423, { ok: false, error: 'Emergency Stop is active. Release Emergency Stop first.', status: computerUseService.getStatus() });
+      sendJson(res, 423, { ok: false, error: 'Zablokowano przez Emergency Stop — wyłącz go na górnym pasku, aby wznowić.', status: computerUseService.getStatus() });
       return true;
     }
     try {
@@ -116,7 +116,7 @@ export async function handleComputerUseRoutes(
 
   if (method === 'POST' && path === '/api/computer-use/resume') {
     if (killSwitch.isStopped()) {
-      sendJson(res, 423, { ok: false, error: 'Emergency Stop is active. Release Emergency Stop first.', status: computerUseService.getStatus() });
+      sendJson(res, 423, { ok: false, error: 'Zablokowano przez Emergency Stop — wyłącz go na górnym pasku, aby wznowić.', status: computerUseService.getStatus() });
       return true;
     }
     sendJson(res, 200, { ok: true, status: computerUseService.resume() });
@@ -176,7 +176,7 @@ export async function handleComputerUseRoutes(
 
   if (method === 'POST' && path === '/api/computer-use/screenshot') {
     if (killSwitch.isStopped()) {
-      sendJson(res, 423, { ok: false, error: 'Emergency Stop is active. Screenshots are blocked.', status: computerUseService.getStatus() });
+      sendJson(res, 423, { ok: false, error: 'Zablokowano przez Emergency Stop — wyłącz go na górnym pasku, aby wznowić.', status: computerUseService.getStatus() });
       return true;
     }
     try {

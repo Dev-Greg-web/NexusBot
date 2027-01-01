@@ -48,7 +48,7 @@ export async function handleComputerUseBrowserRoutes(
       return true;
     }
     if (killSwitch.isStopped()) {
-      sendJson(res, 423, { ok: false, error: 'Emergency Stop is active. Chrome session launch is blocked.', session: chromeSessionManager.getStatus() });
+      sendJson(res, 423, { ok: false, error: 'Zablokowano przez Emergency Stop — wyłącz go na górnym pasku, aby wznowić.', session: chromeSessionManager.getStatus() });
       return true;
     }
     try {
@@ -80,7 +80,7 @@ export async function handleComputerUseBrowserRoutes(
       return true;
     }
     if (killSwitch.isStopped()) {
-      sendJson(res, 423, { ok: false, error: 'Emergency Stop is active. Chrome reconnect is blocked.', session: chromeSessionManager.getStatus() });
+      sendJson(res, 423, { ok: false, error: 'Zablokowano przez Emergency Stop — wyłącz go na górnym pasku, aby wznowić.', session: chromeSessionManager.getStatus() });
       return true;
     }
     try {

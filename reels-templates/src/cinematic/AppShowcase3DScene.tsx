@@ -21,9 +21,10 @@ export const AppShowcase3DScene: React.FC<Props> = ({ scene, style, durationInFr
     easing: Easing.inOut(Easing.cubic),
   });
 
-  const rotX = interpolate(progress, [0, 1], [scene.cameraTilt.rotateX + 6, scene.cameraTilt.rotateX - 5]);
-  const rotY = interpolate(progress, [0, 1], [scene.cameraTilt.rotateY - 6, scene.cameraTilt.rotateY + 6]);
-  const zoom = interpolate(progress, [0, 0.8, 1], [0.94, scene.zoomTarget ?? 1.06, scene.zoomTarget ?? 1.08]);
+  const rotX = interpolate(progress, [0, 1], [Math.min(18, scene.cameraTilt.rotateX + 4), Math.max(-10, scene.cameraTilt.rotateX - 5)]);
+  const rotY = interpolate(progress, [0, 1], [scene.cameraTilt.rotateY - 7, scene.cameraTilt.rotateY + 7]);
+  const zoom = interpolate(progress, [0, 1], [0.95, scene.zoomTarget ?? 1.07]);
+  const bgPan = interpolate(progress, [0, 1], [0, 18]);
   const sweepX = interpolate(frame, [8, Math.max(24, durationInFrames - 8)], [-120, 220], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
@@ -39,7 +40,7 @@ export const AppShowcase3DScene: React.FC<Props> = ({ scene, style, durationInFr
   return (
     <AbsoluteFill
       style={{
-        background: `radial-gradient(circle at 22% 18%, ${accent}24, transparent 42%), radial-gradient(circle at 78% 82%, ${style.accentColor}20, transparent 46%), ${style.bgColor}`,
+        background: `radial-gradient(circle at ${20 + bgPan}% 18%, ${accent}28, transparent 44%), radial-gradient(circle at ${80 - bgPan}% 82%, ${style.accentColor}24, transparent 46%), ${style.bgColor}`,
         fontFamily: `'${style.fontFamily}', system-ui, sans-serif`,
         display: 'flex',
         flexDirection: 'column',
@@ -49,8 +50,8 @@ export const AppShowcase3DScene: React.FC<Props> = ({ scene, style, durationInFr
         overflow: 'hidden',
       }}
     >
-      {/* Headline above 3D frame */}
-      <div style={{ textAlign: 'center', marginBottom: isPortrait ? 38 : 26, opacity: enter, transform: `translateY(${interpolate(enter, [0, 1], [24, 0]).toFixed(1)}px)` }}>
+      {/* Headline above 3D frame — generous gap so subtitle never touches window dots */}
+      <div style={{ textAlign: 'center', marginBottom: isPortrait ? 64 : 44, opacity: enter, transform: `translateY(${interpolate(enter, [0, 1], [24, 0]).toFixed(1)}px)`, zIndex: 3 }}>
         <div style={{ fontSize: isPortrait ? 52 : 44, fontWeight: 700, color: '#F8FAFC', letterSpacing: '-0.03em', lineHeight: 1.08 }}>
           {scene.headline}
         </div>
@@ -125,16 +126,17 @@ export const AppShowcase3DScene: React.FC<Props> = ({ scene, style, durationInFr
             }}
           >
             {scene.mockCards.map((card, idx) => {
-              const cardSpring = spring({ frame: Math.max(0, frame - 8 - idx * 6), fps, config: { damping: 15, stiffness: 135 } });
+              const cardSpring = spring({ frame: Math.max(0, frame - 8 - idx * 8), fps, config: { damping: 14, stiffness: 130 } });
+              const cardFloat = Math.sin((frame + idx * 14) * 0.06) * 3;
               return (
                 <div
                   key={`${card.title}-${idx}`}
                   style={{
                     padding: isPortrait ? '20px 22px' : '18px 22px',
                     borderRadius: 20,
-                    background: 'rgba(255,255,255,0.045)',
-                    border: '1px solid rgba(255,255,255,0.1)',
-                    transform: `translateY(${interpolate(cardSpring, [0, 1], [22, 0]).toFixed(1)}px)`,
+                    background: 'rgba(255,255,255,0.048)',
+                    border: '1px solid rgba(255,255,255,0.12)',
+                    transform: `translateY(${(interpolate(cardSpring, [0, 1], [34, 0]) + cardFloat).toFixed(1)}px) scale(${interpolate(cardSpring, [0, 1], [0.94, 1]).toFixed(3)})`,
                     opacity: cardSpring,
                   }}
                 >

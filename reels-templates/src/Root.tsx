@@ -2,7 +2,9 @@ import React from 'react';
 import { Composition } from 'remotion';
 import { DynamicReel, type DynamicReelProps } from './DynamicReel';
 
-const defaultProps: DynamicReelProps = {
+type DynamicReelCompositionProps = DynamicReelProps & Record<string, unknown>;
+
+const defaultProps: DynamicReelCompositionProps = {
   durationSec: 6,
   style: 'minimal',
   transparentBg: true,
@@ -20,7 +22,7 @@ export const RemotionRoot: React.FC = () => {
   return (
     <Composition
       id="DynamicReel"
-      component={DynamicReel}
+      component={DynamicReel as React.FC<DynamicReelCompositionProps>}
       fps={30}
       width={1080}
       height={1920}

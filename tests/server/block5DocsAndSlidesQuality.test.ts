@@ -116,7 +116,7 @@ describe('Block 5 — Presentation & Document Quality Suite', () => {
     const slideXmlText = execFileSync(
       'python',
       ['-c', `import zipfile; z=zipfile.ZipFile(r'${outPptx}'); print('\\n'.join(z.read(n).decode('utf-8','ignore') for n in z.namelist() if n.startswith('ppt/slides/slide') and n.endswith('.xml')))`],
-      { encoding: 'utf8', timeout: 10_000 },
+      { encoding: 'utf8', timeout: 10_000, env: { ...process.env, PYTHONIOENCODING: 'utf-8' } },
     );
     expect(slideXmlText).not.toMatch(/1\.\s*1\./);
     expect(slideXmlText).not.toMatch(/2\.\s*2\./);
@@ -143,7 +143,11 @@ describe('Block 5 — Presentation & Document Quality Suite', () => {
     ].join('; ');
     execFileSync('python', ['-c', py], { encoding: 'utf8', timeout: 15_000 });
 
-    const inspectRaw = execFileSync('python', [scriptPath, 'inspect', '--file', badPptx], { encoding: 'utf8', timeout: 20_000 });
+    const inspectRaw = execFileSync('python', [scriptPath, 'inspect', '--file', badPptx], {
+      encoding: 'utf8',
+      timeout: 20_000,
+      env: { ...process.env, PYTHONIOENCODING: 'utf-8' },
+    });
     const inspect = JSON.parse(inspectRaw) as { valid: boolean; issues: Array<{ code: string }> };
     expect(inspect.valid).toBe(false);
     expect(inspect.issues.some((i) => i.code === 'INVISIBLE_TEXT')).toBe(true);

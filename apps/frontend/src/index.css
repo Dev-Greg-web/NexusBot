@@ -119,6 +119,37 @@
   display: none;
 }
 
+.nx-studio-root {
+  background-color: #070B14;
+  color: #F1F5F9;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+.nx-studio-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #1e293b transparent;
+}
+
+.nx-studio-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.nx-studio-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.nx-studio-scroll::-webkit-scrollbar-thumb {
+  background-color: #1e293b;
+  border-radius: 9999px;
+}
+
+.nx-studio-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: #334155;
+}
+
 @keyframes nx-wave {
   0%, 100% { transform: rotate(0deg); }
   15% { transform: rotate(16deg); }

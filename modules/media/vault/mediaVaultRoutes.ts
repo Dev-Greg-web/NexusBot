@@ -31,6 +31,15 @@ function parseRangeHeader(rangeHeader: string | undefined, sizeBytes: number): B
   return { start, end };
 }
 
+function buildContentDisposition(kind: 'inline' | 'attachment', asciiSource: string, utf8Source = asciiSource): string {
+  const asciiFallback = asciiSource.replace(/[^\x20-\x7E]|["\\]/g, '_');
+  const cleanUtf8 = utf8Source.replace(/[\r\n\0\\/]/g, '_');
+  const utf8Encoded = encodeURIComponent(cleanUtf8).replace(/['()*]/g, (ch) =>
+    `%${ch.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+  return `${kind}; filename="${asciiFallback}"; filename*=UTF-8''${utf8Encoded}`;
+}
+
 function inferMimeType(filename: string, fallback: string): string {
   const lower = filename.toLowerCase();
   if (lower.endsWith('.pdf')) return 'application/pdf';
@@ -239,7 +248,7 @@ export async function handleMediaVaultRoutes(
     const isPdf = lowerName.endsWith('.pdf') || asset.mimeType === 'application/pdf';
     const resolvedMime = inferMimeType(safeName, asset.mimeType);
     const effectiveMime = wantsInline && isSvgInline ? 'text/plain; charset=utf-8' : (isHtmlInline ? 'text/html; charset=utf-8' : resolvedMime);
-    const disposition = !wantsInline || isSvgInline ? `attachment; filename="${safeName}"` : `inline; filename="${safeName}"`;
+    const disposition = buildContentDisposition(!wantsInline || isSvgInline ? 'attachment' : 'inline', safeName, asset.filename);
     const baseHeaders: Record<string, string> = {
       'Content-Type': effectiveMime,
       'Content-Disposition': disposition,

@@ -9,8 +9,10 @@ import type { NotificationRecord } from '../database/repositories/proactiveInter
 import type { TaskExecutionPhase, TaskRecord, TaskRunRecord } from '../../modules/tasks/taskInterfaces.ts';
 import { isRunTerminal, markRunTerminal } from './activityWatchdog.ts';
 import type { ComputerOverlayEvent } from './eventHubOverlayTypes.ts';
+import type { GeminiWorkflowGuideEvent } from './geminiGuideEvent.ts';
 import type { WorkflowStreamEvent } from './workflowStreamTypes.ts';
 export type { ComputerOverlayAction, ComputerOverlayState, ComputerOverlayEvent } from './eventHubOverlayTypes.ts';
+export type { GeminiWorkflowGuideEvent, GeminiGuideState, GeminiGuideActionType } from './geminiGuideEvent.ts';
 export type { WorkflowStreamEvent } from './workflowStreamTypes.ts';
 
 export type NexusStreamEvent =
@@ -79,7 +81,7 @@ export type NexusStreamEvent =
   | { type: 'live.annotations_clear' }
   | { type: 'live.handoff'; sessionId: string; taskId: string; releasedDesktop: boolean }
   | { type: 'desktop.control_requested' | 'desktop.control_approved' | 'desktop.control_acquired' | 'desktop.control_reclaimed' | 'desktop.control_released' | 'desktop.control_later' | 'desktop.control_deny' | 'desktop.control_expired' | 'desktop.control_cancelled'; taskId: string; runId: string; agentId: string; toolName: string; operationSummary: string; status: string; sideEffectState: 'none' }
-  | ComputerOverlayEvent | WorkflowStreamEvent
+  | ComputerOverlayEvent | WorkflowStreamEvent | GeminiWorkflowGuideEvent
   | {
       type:
         | 'agent.started'
@@ -200,6 +202,9 @@ function extractMeta(event: NexusStreamEvent): {
       taskId: event.taskId,
       runId: 'runId' in event ? event.runId : undefined,
     };
+  }
+  if (event.type === 'gemini_workflow_guide') {
+    return { agentId: 'gemini-studio', taskId: event.projectId };
   }
   if ('state' in event) {
     return { agentId: event.agentId, taskId: event.taskId, runId: event.runId, state: event.state };

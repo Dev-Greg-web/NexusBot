@@ -41,4 +41,5 @@ contextBridge.exposeInMainWorld('nexusDock', {
     ipcRenderer.on('dock:sound', handler);
     return () => ipcRenderer.removeListener('dock:sound', handler);
   },
+  geminiGuideAction: (payload) => ipcRenderer.invoke('dock:gemini-guide-action', payload),
 });

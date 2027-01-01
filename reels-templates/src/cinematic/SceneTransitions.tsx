@@ -8,6 +8,7 @@ interface Props {
   durationInFrames: number;
   isFirst: boolean;
   isLast: boolean;
+  overlapFrames?: number;
   children: React.ReactNode;
 }
 
@@ -16,11 +17,12 @@ export const SceneTransitionWrapper: React.FC<Props> = ({
   durationInFrames,
   isFirst,
   isLast,
+  overlapFrames = 12,
   children,
 }) => {
   const frame = useCurrentFrame();
   const { width } = useVideoConfig();
-  const trFrames = Math.min(16, Math.max(8, Math.round(durationInFrames * 0.16)));
+  const trFrames = Math.min(15, Math.max(10, Math.min(overlapFrames, Math.round(durationInFrames * 0.2))));
 
   const enterP = isFirst
     ? 1
@@ -43,28 +45,29 @@ export const SceneTransitionWrapper: React.FC<Props> = ({
   let filter = 'none';
   let flashOpacity = 0;
 
+  // Outgoing scenes stay opaque underneath while incoming scene slides/zooms/blurs on top (zero black gaps).
   if (transitionIn === 'cross_dissolve') {
-    opacity = Math.min(enterP, 1 - exitP);
-    const scale = interpolate(enterP, [0, 1], [1.03, 1]) * interpolate(exitP, [0, 1], [1, 0.985]);
+    opacity = enterP;
+    const scale = interpolate(enterP, [0, 1], [1.05, 1]) * interpolate(exitP, [0, 1], [1, 0.96]);
     transform = `scale(${scale.toFixed(4)})`;
   } else if (transitionIn === 'whip_pan') {
-    const enterX = interpolate(enterP, [0, 1], [width * 0.28, 0]);
-    const exitX = interpolate(exitP, [0, 1], [0, -width * 0.22]);
-    const blur = Math.max((1 - enterP) * 14, exitP * 12);
-    opacity = Math.min(interpolate(enterP, [0, 0.35], [0, 1], { extrapolateRight: 'clamp' }), 1 - exitP * 0.9);
-    transform = `translate3d(${(enterX + exitX).toFixed(1)}px, 0, 0) skewX(${((1 - enterP) * -6 + exitP * 6).toFixed(2)}deg)`;
+    const enterX = interpolate(enterP, [0, 1], [width * 0.42, 0]);
+    const exitX = interpolate(exitP, [0, 1], [0, -width * 0.18]);
+    const blur = Math.max((1 - enterP) * 14, exitP * 8);
+    opacity = interpolate(enterP, [0, 0.3], [0.25, 1], { extrapolateRight: 'clamp' });
+    transform = `translate3d(${(enterX + exitX).toFixed(1)}px, 0, 0) skewX(${((1 - enterP) * -5 + exitP * 3).toFixed(2)}deg)`;
     filter = blur > 0.4 ? `blur(${blur.toFixed(1)}px)` : 'none';
   } else if (transitionIn === 'flash_cut') {
-    opacity = isLast ? 1 : 1 - exitP * 0.35;
-    flashOpacity = isFirst ? 0 : interpolate(frame, [0, 4, 12], [0.85, 0.35, 0], { extrapolateRight: 'clamp' });
-    const scale = interpolate(enterP, [0, 1], [1.08, 1]);
+    opacity = 1;
+    flashOpacity = isFirst ? 0 : interpolate(frame, [0, 3, 10], [0.75, 0.25, 0], { extrapolateRight: 'clamp' });
+    const scale = interpolate(enterP, [0, 1], [1.09, 1]) * interpolate(exitP, [0, 1], [1, 0.97]);
     transform = `scale(${scale.toFixed(4)})`;
   } else {
     // zoom_blur
-    const enterScale = interpolate(enterP, [0, 1], [1.14, 1]);
+    const enterScale = interpolate(enterP, [0, 1], [1.16, 1]);
     const exitScale = interpolate(exitP, [0, 1], [1, 0.92]);
-    const blur = Math.max((1 - enterP) * 12, exitP * 10);
-    opacity = Math.min(interpolate(enterP, [0, 0.55], [0, 1], { extrapolateRight: 'clamp' }), 1 - exitP);
+    const blur = Math.max((1 - enterP) * 12, exitP * 7);
+    opacity = interpolate(enterP, [0, 0.45], [0.15, 1], { extrapolateRight: 'clamp' });
     transform = `scale(${(enterScale * exitScale).toFixed(4)})`;
     filter = blur > 0.4 ? `blur(${blur.toFixed(1)}px)` : 'none';
   }
@@ -77,7 +80,7 @@ export const SceneTransitionWrapper: React.FC<Props> = ({
       {flashOpacity > 0.01 && (
         <AbsoluteFill
           style={{
-            background: 'radial-gradient(circle at center, rgba(255,255,255,0.95), rgba(56,189,248,0.45) 45%, transparent 78%)',
+            background: 'radial-gradient(circle at center, rgba(255,255,255,0.92), rgba(56,189,248,0.4) 45%, transparent 78%)',
             opacity: flashOpacity,
             pointerEvents: 'none',
           }}

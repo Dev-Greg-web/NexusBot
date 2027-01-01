@@ -125,7 +125,7 @@ export async function delegateToBot(opts: {
     return failed;
   };
 
-  if (killSwitch.isStopped()) return failEarly(opts.targetIdentifier, opts.targetIdentifier, 'CANCELLED', 'Emergency Stop is active — delegation blocked.');
+  if (killSwitch.isStopped()) return failEarly(opts.targetIdentifier, opts.targetIdentifier, 'CANCELLED', 'Zablokowano przez Emergency Stop — wyłącz go na górnym pasku, aby wznowić.');
   if (opts.signal?.aborted) return failEarly(opts.targetIdentifier, opts.targetIdentifier, 'CANCELLED', 'Delegation cancelled before dispatch.');
 
   let targetBot = resolveTargetAgent(agentRepo, opts.targetIdentifier);

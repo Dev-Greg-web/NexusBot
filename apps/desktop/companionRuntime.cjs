@@ -90,6 +90,7 @@ function createCompanionRuntime(opts) {
     dockWin.webContents.send('dock:state', {
       connected: state.connected, snapshot: state.snapshot, settings: state.settings,
       isExpanded: state.isExpanded, skydiveOpen: state.skydiveOpen,
+      geminiGuide: state.geminiGuide || null,
       desktopControl: state.desktopControl
         ? { ...state.desktopControl, reclaimHotkeyAvailable: state.reclaimHotkeyAvailable, emergencyHotkeyAvailable: state.emergencyHotkeyAvailable }
         : state.desktopControl,

@@ -1,7 +1,10 @@
 import type { ProviderId } from '../../shared/contracts/types.ts';
 import type { ReasoningEffort } from '../../shared/providers/effortMapping.ts';
 import type { MediaProbeResult } from '../media/video/mediaProbe.ts';
+import type { SavedVideoProject } from './projectStore.ts';
+import type { RendererAdapter } from './rendererAdapter.ts';
 import { resolveProfileDimensions, type CinematicSceneIR, type MotionQualityProfile } from './sceneIrSchema.ts';
+import type { QualityReport, VideoQualityGateOptions } from './videoQualityGate.ts';
 
 export type MotionAspectRatio = '9:16' | '16:9' | '1:1';
 export type MotionDurationSec = number;
@@ -28,7 +31,12 @@ export const DEFAULT_MOTION_PROFILE: MotionQualityProfile = 'standard_1080p';
 export const VALID_ASPECT_RATIOS: readonly MotionAspectRatio[] = ['9:16', '16:9', '1:1'];
 export const VALID_DURATIONS: readonly number[] = [6, 10, 12, 15, 30];
 export const VALID_FPS: readonly MotionFps[] = [30, 60];
-export const VALID_QUALITY_PROFILES: readonly MotionQualityProfile[] = ['preview_540p', 'standard_1080p'];
+export const VALID_QUALITY_PROFILES: readonly MotionQualityProfile[] = [
+  'preview_540p',
+  'standard_1080p',
+  'high_1440p',
+  'ultra_4k',
+];
 export const VALID_SFX_TYPES: readonly MotionSfxType[] = ['whoosh', 'pop', 'tick', 'click', 'riser', 'impact'];
 
 export interface MotionSfxCue {
@@ -48,6 +56,14 @@ export interface MotionGenerateRequest {
   modelId?: string;
   effort?: ReasoningEffort;
   maxVisionIterations?: number;
+  projectId?: string;
+  segmented?: boolean;
+  musicPath?: string;
+  stylePresetId?: string;
+  customStyle?: string;
+  backgroundMode?: string;
+  pacing?: string;
+  threeDLevel?: string;
 }
 
 export interface MotionStoryboardScene {
@@ -105,6 +121,8 @@ export type MotionGenerateResult =
   | {
       ok: true;
       jobId: string;
+      projectId?: string;
+      projectFilePath?: string;
       title: string;
       filePath: string;
       mediaAssetId: string;
@@ -118,6 +136,10 @@ export type MotionGenerateResult =
       compileAttempts: number;
       sfxCount: number;
       probe: MediaProbeResult;
+      qualityReport?: QualityReport;
+      cacheHits?: number;
+      cacheMisses?: number;
+      renderedSceneIds?: string[];
       warning?: string;
     }
   | {
@@ -215,6 +237,12 @@ export interface MotionRunnerDeps {
     signal?: AbortSignal,
   ) => Promise<{ ok: boolean; error?: string }>;
   probeFile?: (filePath: string, signal?: AbortSignal) => Promise<MediaProbeResult>;
+  rendererAdapter?: RendererAdapter;
+  qualityGate?: (opts: VideoQualityGateOptions) => Promise<QualityReport>;
+  saveProject?: (projectId: string, ir: CinematicSceneIR) => SavedVideoProject;
+  projectsBaseDir?: string;
+  compilerVersion?: string;
+  skipRevisions?: boolean;
   saveToVault?: (input: {
     jobId: string;
     title: string;

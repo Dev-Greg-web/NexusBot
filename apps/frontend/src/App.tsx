@@ -15,6 +15,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { LearningStudioPanel } from './components/learning/LearningStudioPanel';
 import { LiveQuotaBar } from './components/LiveQuotaBar';
 import { MediaVaultPanel } from './components/media/MediaVaultPanel';
+import { VideoStudioPanel } from './components/motion/VideoStudioPanel';
 import { MissionControlPanel } from './components/MissionControlPanel';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { NotificationCenter } from './components/NotificationCenter';
@@ -257,6 +258,7 @@ export default function App() {
           {activeView === 'workflows' && <ErrorBoundary label="Workflows"><WorkflowsPanel activeWorkspace={activeWorkspace} onClose={() => setActiveView('chat')} /></ErrorBoundary>}
           {activeView === 'mission' && <ErrorBoundary label="Mission Control"><MissionControlPanel onSelectBot={(id) => { setSelectedBotId(id); setActiveView('chat'); }} /></ErrorBoundary>}
           {activeView === 'media' && <ErrorBoundary label="Media Vault"><MediaVaultPanel initialTarget={mediaTarget} /></ErrorBoundary>}
+          {activeView === 'studio' && <ErrorBoundary label="Video Studio"><VideoStudioPanel /></ErrorBoundary>}
           {activeView === 'learning' && <ErrorBoundary label="Learning Studio"><LearningStudioPanel initialTarget={learningTarget} /></ErrorBoundary>}
           {activeView === 'schedules' && <ErrorBoundary label="Zaplanowane zadania"><ScheduledTasksPanel /></ErrorBoundary>}
           {activeView === 'pulse' && <ErrorBoundary label="Pulse"><PulsePanel /></ErrorBoundary>}

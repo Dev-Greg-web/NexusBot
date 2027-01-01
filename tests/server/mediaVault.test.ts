@@ -137,4 +137,46 @@ describe('Media Vault (Sprint 1)', () => {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
   });
+
+  it('serves preview and download with RFC 5987 Content-Disposition for Polish letters and arrows', async () => {
+    const storage = new LocalStorageAdapter(mediaDir);
+    const content = Buffer.from('FAKE-MP4-CONTENT');
+    const displayName = 'Zażółć → Łódź.mp4';
+    await storage.put('videos/zazolc_lodz.mp4', content);
+
+    const repo = new MediaVaultRepository(getDatabase());
+    const video = repo.create({
+      kind: 'video',
+      filename: displayName,
+      mimeType: 'video/mp4',
+      sizeBytes: content.byteLength,
+      relativePath: 'videos/zazolc_lodz.mp4',
+      storageProvider: 'local',
+    });
+
+    const server = createAppServer(dbPath);
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const addr = server.address() as { port: number };
+    const baseUrl = `http://127.0.0.1:${addr.port}`;
+
+    try {
+      const authRes = await fetch(`${baseUrl}/api/auth/session`, { method: 'POST' });
+      const cookie = authRes.headers.get('set-cookie')?.split(';')[0] ?? '';
+
+      const previewRes = await fetch(`${baseUrl}/api/media/${video.id}/preview`, { headers: { Cookie: cookie } });
+      expect(previewRes.status).toBe(200);
+      const previewCd = previewRes.headers.get('content-disposition') ?? '';
+      expect(previewCd).toContain('inline; filename="');
+      expect(previewCd).toContain(`filename*=UTF-8''${encodeURIComponent(displayName)}`);
+      expect(await previewRes.text()).toBe('FAKE-MP4-CONTENT');
+
+      const dlRes = await fetch(`${baseUrl}/api/media/${video.id}/download`, { headers: { Cookie: cookie } });
+      expect(dlRes.status).toBe(200);
+      const dlCd = dlRes.headers.get('content-disposition') ?? '';
+      expect(dlCd).toContain('attachment; filename="');
+      expect(dlCd).toContain(`filename*=UTF-8''${encodeURIComponent(displayName)}`);
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
 });

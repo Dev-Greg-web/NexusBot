@@ -32,6 +32,8 @@ let quickModelKey = '';
 let modelSearch = '';
 let quickDraft = '';
 let quickPreview = null;
+let geminiGuideFeedback = '';
+let geminiGuideDismissedTs = 0;
 let lastRenderKey = '';
 const recentResultMap = new Map();
 const lastKnownStates = new Map();
@@ -170,11 +172,13 @@ function buildRenderKey(visible, agents, meta) {
   const qk = `${quickOpen ? 1 : 0}:${botMenuOpen ? 1 : 0}:${modelMenuOpen ? 1 : 0}:${quickTargetId}:${quickModelKey}:${modelSearch}:${quickTargets.models.length}:${quickPreview ? `${quickPreview.requestId}:${quickPreview.status}` : ''}`;
   const sk = `${meta.scale}:${meta.mScale}:${meta.showClock ? 1 : 0}`;
   const dc = `${currentState.desktopControl?.settings?.desktopControlMode || ''}:${currentState.desktopControl?.lease?.owner || ''}:${currentState.desktopControl?.reclaimHotkeyAvailable === false ? 0 : 1}:${currentState.desktopControl?.lease?.reason || ''}`;
+  const gg = currentState.geminiGuide;
+  const ggKey = gg && gg.timestamp !== geminiGuideDismissedTs ? `${gg.step}:${gg.state}:${gg.timestamp}:${geminiGuideFeedback}:${gg.state === 'working' ? Math.floor(Date.now() / 1000) : 0}` : '';
   if (visible.length === 0) {
-    return `idle:${sk}:${currentState.connected ? 1 : 0}:${currentState.skydiveOpen ? 1 : 0}:${dc}:${qk}:${agents.map((a) => `${a.agentId}:${a.name}:${a.icon}:${a.avatarColor}`).join(',')}`;
+    return `idle:${sk}:${currentState.connected ? 1 : 0}:${currentState.skydiveOpen ? 1 : 0}:${dc}:${qk}:${ggKey}:${agents.map((a) => `${a.agentId}:${a.name}:${a.icon}:${a.avatarColor}`).join(',')}`;
   }
   const now = Date.now();
-  return `active:${sk}:${visible.map((a) => {
+  return `active:${sk}:${ggKey}:${visible.map((a) => {
     const st = String(a.state || a.status || '').toLowerCase();
     const expiry = recentResultMap.get(a.agentId);
     const fading = (DONE_STATES.has(st) || FAILED_STATES.has(st)) && expiry && expiry - now <= FADE_LEAD_MS ? 1 : 0;
@@ -205,10 +209,14 @@ function render(focusTargetId) {
     lastAgentId, quickDraft, models: quickTargets.models, quickPreview, escapeHtml, renderMascot,
   });
 
+  const gg = currentState.geminiGuide;
+  const ggDismissed = Boolean(gg && gg.timestamp === geminiGuideDismissedTs);
+  const guideHtml = window.nexusDockGeminiGuide?.renderGeminiGuide?.(gg, { escapeHtml, dismissed: ggDismissed, feedback: geminiGuideFeedback }) || '';
+
   if (visible.length === 0) {
-    rootEl.innerHTML = `${renderIdleShell(quickAgents, 0)}${quickHtml}`;
+    rootEl.innerHTML = `${renderIdleShell(quickAgents, 0)}${guideHtml}${quickHtml}`;
   } else {
-    rootEl.innerHTML = `<div class="island-shell is-active">${visible.map(renderAgentSegment).join('<span class="island-sep" aria-hidden="true"></span>')}${window.nexusDesktopControlUi.renderDesktopControlToggle(currentState.desktopControl)}${renderRightActions()}</div>${quickHtml}`;
+    rootEl.innerHTML = `<div class="island-shell is-active">${visible.map(renderAgentSegment).join('<span class="island-sep" aria-hidden="true"></span>')}${window.nexusDesktopControlUi.renderDesktopControlToggle(currentState.desktopControl)}${renderRightActions()}</div>${guideHtml}${quickHtml}`;
   }
 
   const shellEl = rootEl.querySelector('.island-shell');
@@ -216,12 +224,13 @@ function render(focusTargetId) {
   const menuH = botMenuOpen ? Math.min(232, Math.max(1, quickAgents.length) * 34 + 22) : modelMenuOpen ? 276 : 0;
   const previewH = quickPreview ? 184 : 0;
   const quickH = quickOpen ? 58 + menuH + previewH : 0;
+  const guideH = guideHtml ? Math.ceil((rootEl.querySelector('#gemini-guide-bar')?.getBoundingClientRect().height || 108) + 10) : 0;
 
   void window.nexusDock.setMode({
     mode: visible.length > 0 ? 'active' : 'idle',
     activeCount: visible.length,
-    width: quickOpen ? Math.max(QUICK_WINDOW_WIDTH, shellW) : shellW,
-    height: scaledH + quickH,
+    width: guideHtml ? Math.max(388, quickOpen ? Math.max(QUICK_WINDOW_WIDTH, shellW) : shellW) : (quickOpen ? Math.max(QUICK_WINDOW_WIDTH, shellW) : shellW),
+    height: scaledH + guideH + quickH,
     focus: Boolean(focusTargetId),
   });
 
@@ -249,7 +258,7 @@ function updatePreviewDom() {
 let dragState = null;
 let suppressNextClick = false;
 rootEl.addEventListener('pointerdown', (e) => {
-  if (e.button !== 0 || e.target.closest('#quick-wrap, #skydive-toggle, #quick-term-toggle, #open-nexus-toggle, #desktop-control-toggle')) return;
+  if (e.button !== 0 || e.target.closest('#quick-wrap, [data-gg-action], #skydive-toggle, #quick-term-toggle, #open-nexus-toggle, #desktop-control-toggle')) return;
   dragState = { pointerId: e.pointerId, startScreenX: e.screenX, startScreenY: e.screenY, originX: window.screenX, originY: window.screenY, moved: false };
   rootEl.setPointerCapture?.(e.pointerId);
 });
@@ -288,6 +297,19 @@ rootEl.addEventListener('input', (e) => {
 rootEl.addEventListener('click', (e) => {
   if (suppressNextClick) { e.preventDefault(); e.stopPropagation(); suppressNextClick = false; return; }
   if (window.nexusDesktopControlUi.handleDesktopControlClick(e, currentState.desktopControl)) return;
+  const ggBtn = e.target.closest('[data-gg-action]');
+  if (ggBtn) {
+    const action = ggBtn.getAttribute('data-gg-action');
+    const projectId = ggBtn.getAttribute('data-gg-project') || '';
+    if (action === 'dismiss') { geminiGuideDismissedTs = currentState.geminiGuide?.timestamp || 0; render(); }
+    void window.nexusDock.geminiGuideAction?.({ action, projectId }).then((res) => {
+      if (action === 'copy_lyria_prompt' && res?.ok) {
+        geminiGuideFeedback = 'Skopiowano ✓'; render();
+        setTimeout(() => { geminiGuideFeedback = ''; render(); }, 2200);
+      }
+    }).catch(() => {});
+    return;
+  }
 
   if (e.target.closest('#skydive-toggle')) {
     rootEl.classList.remove('is-dock-returning'); rootEl.classList.add('is-dock-leaving');
@@ -409,7 +431,7 @@ const unsubSound = window.nexusDock.onPlaySound(({ preset, volume }) => { if (ty
 const tickTimer = setInterval(() => {
   const agents = Array.isArray(currentState.snapshot?.agents) ? currentState.snapshot.agents : [];
   const hasWorking = agents.some((a) => !DONE_STATES.has(String(a.state || a.status || '').toLowerCase()) && !FAILED_STATES.has(String(a.state || a.status || '').toLowerCase()));
-  if (recentResultMap.size > 0 || hasWorking) { render(); return; }
+  if (recentResultMap.size > 0 || hasWorking || currentState.geminiGuide?.state === 'working') { render(); return; }
   refreshClockText(0);
 }, 300);
 window.addEventListener('beforeunload', () => { clearInterval(tickTimer); unsubQuickStream?.(); unsubSkydiveClosed?.(); unsubQuick?.(); unsubState?.(); unsubSound?.(); });

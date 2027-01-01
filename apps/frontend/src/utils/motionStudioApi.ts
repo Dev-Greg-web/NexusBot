@@ -3,7 +3,7 @@ import { apiFetch } from './apiClient';
 export type MotionAspectRatio = '9:16' | '16:9' | '1:1';
 export type MotionDurationSec = 6 | 10 | 12 | 15 | 30;
 export type MotionFps = 30 | 60;
-export type MotionQualityProfile = 'preview_540p' | 'standard_1080p';
+export type MotionQualityProfile = 'preview_540p' | 'standard_1080p' | 'high_1440p' | 'ultra_4k';
 export type MotionEffort = 'low' | 'medium' | 'high';
 
 export type MotionJobStage =
@@ -28,6 +28,9 @@ export interface MotionGeneratePayload {
   modelId?: string;
   effort?: MotionEffort;
   maxVisionIterations?: number;
+  projectId?: string;
+  segmented?: boolean;
+  musicPath?: string;
 }
 
 export interface MotionGenerateResult {
@@ -45,6 +48,11 @@ export interface MotionGenerateResult {
   visionIterations?: number;
   compileAttempts?: number;
   sfxCount?: number;
+  cacheHits?: number;
+  cacheMisses?: number;
+  renderedSceneIds?: string[];
+  projectId?: string;
+  qualityReport?: { passed: boolean; issues: string[]; warnings: string[] };
   error?: string;
 }
 

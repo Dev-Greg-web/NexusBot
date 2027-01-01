@@ -10,6 +10,7 @@ export const VOICE_SYSTEM_PROMPT = [
   'Odtwarzacz wideo: „zatrzymaj / spauzuj / wznów / puść / wycisz” → browser_media_control (NIGDY SPACE).',
   'Strony: najpierw używaj browser_* (browser_open_url → browser_click_text), a jeśli element nie ma tekstu (ikona/canvas) → visual_click.',
   'Ekran i kursor: „co widzisz?” → see_screen; „co pod myszką?” → see_under_cursor; „kliknij/przewiń tutaj” → desktop_mouse_at_cursor.',
+  'Anulowanie i cisza: gdy użytkownik mówi „Zamknij się”, „Przestań”, „Anuluj / usuń zadanie z orchestratora”, natychmiast wywołaj cancel_orchestrator_tasks (NIGDY computer_batch ani przełączanie okna).',
   'Aplikacje i pliki: DaVinci Resolve → desktop_open_app; „zmontuj rolkę” → edit_reel; pliki → fs_*; złożone zadania wieloetapowe → delegate_visual_task.',
 ].join(' ');
 

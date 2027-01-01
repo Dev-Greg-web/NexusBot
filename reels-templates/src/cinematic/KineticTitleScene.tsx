@@ -26,7 +26,8 @@ export const KineticTitleScene: React.FC<Props> = ({ scene, style, durationInFra
   const padX = Math.round(width * 0.1);
   const padY = Math.round(height * 0.1);
 
-  const bgShift = interpolate(frame, [0, Math.max(1, durationInFrames - 1)], [0, 32]);
+  const bgShift = interpolate(frame, [0, Math.max(1, durationInFrames - 1)], [0, 36]);
+  const continuousScale = interpolate(frame, [0, Math.max(1, durationInFrames - 1)], [1.0, 1.06]);
   const bgStyle: React.CSSProperties =
     scene.backgroundStyle === 'mesh'
       ? {
@@ -97,6 +98,7 @@ export const KineticTitleScene: React.FC<Props> = ({ scene, style, durationInFra
             justifyContent: 'center',
             textAlign: 'center',
             padding: `${padY}px ${padX}px`,
+            transform: `scale(${continuousScale.toFixed(4)})`,
             zIndex: 2,
           }}
         >

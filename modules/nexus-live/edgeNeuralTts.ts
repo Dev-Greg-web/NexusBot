@@ -28,7 +28,7 @@ export class EdgeNeuralTts {
   }
 
   private normalizeVoice(voice?: string): string {
-    if (voice && /^pl-PL-\w+Neural$/i.test(voice.trim())) return voice.trim();
+    if (voice && /^(pl-PL|en-US|en-GB)-\w+Neural$/i.test(voice.trim())) return voice.trim();
     return DEFAULT_EDGE_VOICE;
   }
 

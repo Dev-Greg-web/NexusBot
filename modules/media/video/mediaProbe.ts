@@ -30,6 +30,67 @@ export interface BlackSegment {
   duration: number;
 }
 
+export interface FreezeSegment {
+  start: number;
+  end: number;
+  duration: number;
+}
+
+export interface SilenceSegment {
+  start: number;
+  end: number;
+  duration: number;
+}
+
+export function parseBlackDetectOutput(stderr: string): BlackSegment[] {
+  const segments: BlackSegment[] = [];
+  for (const m of stderr.matchAll(/black_start:([\d.]+)\s+black_end:([\d.]+)\s+black_duration:([\d.]+)/g)) {
+    segments.push({ start: Number(m[1]), end: Number(m[2]), duration: Number(m[3]) });
+  }
+  return segments;
+}
+
+export function parseFreezeDetectOutput(stderr: string): FreezeSegment[] {
+  const segments: FreezeSegment[] = [];
+  let pendingStart: number | null = null;
+  for (const line of stderr.split(/\r?\n/)) {
+    const startMatch = line.match(/freeze_start:\s*([\d.]+)/);
+    if (startMatch) {
+      pendingStart = Number(startMatch[1]);
+      continue;
+    }
+    const endMatch = line.match(/freeze_end:\s*([\d.]+)/);
+    const durMatch = line.match(/freeze_duration:\s*([\d.]+)/);
+    if (endMatch && pendingStart !== null) {
+      const end = Number(endMatch[1]);
+      const duration = durMatch ? Number(durMatch[1]) : Math.max(0, Number((end - pendingStart).toFixed(3)));
+      segments.push({ start: pendingStart, end, duration });
+      pendingStart = null;
+    }
+  }
+  return segments;
+}
+
+export function parseSilenceDetectOutput(stderr: string): SilenceSegment[] {
+  const segments: SilenceSegment[] = [];
+  let pendingStart: number | null = null;
+  for (const line of stderr.split(/\r?\n/)) {
+    const startMatch = line.match(/silence_start:\s*([\d.]+)/);
+    if (startMatch) {
+      pendingStart = Number(startMatch[1]);
+      continue;
+    }
+    const endMatch = line.match(/silence_end:\s*([\d.]+)(?:\s*\|\s*silence_duration:\s*([\d.]+))?/);
+    if (endMatch && pendingStart !== null) {
+      const end = Number(endMatch[1]);
+      const duration = endMatch[2] ? Number(endMatch[2]) : Math.max(0, Number((end - pendingStart).toFixed(3)));
+      segments.push({ start: pendingStart, end, duration });
+      pendingStart = null;
+    }
+  }
+  return segments;
+}
+
 export interface VideoVerificationResult {
   verified: boolean;
   probe: MediaProbeResult;
@@ -165,9 +226,7 @@ export async function verifyRenderedVideo(opts: {
         ['-hide_banner', '-i', opts.filePath, '-vf', 'blackdetect=d=0.5:pix_th=0.10', '-an', '-f', 'null', '-'],
         { timeout: 30_000, signal: opts.signal, maxBuffer: 8 * 1024 * 1024 },
       );
-      for (const m of stderr.matchAll(/black_start:([\d.]+)\s+black_end:([\d.]+)\s+black_duration:([\d.]+)/g)) {
-        blackSegments.push({ start: Number(m[1]), end: Number(m[2]), duration: Number(m[3]) });
-      }
+      blackSegments.push(...parseBlackDetectOutput(stderr));
       const totalBlack = blackSegments.reduce((acc, s) => acc + s.duration, 0);
       if (probe.durationSec && probe.durationSec > 0 && totalBlack >= probe.durationSec * 0.85) {
         isAllBlack = true;

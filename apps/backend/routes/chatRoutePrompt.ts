@@ -93,7 +93,7 @@ export async function prepareChatMessages(opts: {
     if (command.error) { opts.emitError({ type: 'error', message: command.error }); return null; }
     if (killSwitch.isStopped()) {
       const state = killSwitch.getState();
-      const message = `Computer Use is locked: Emergency Stop is active${state.reason ? ` (${state.reason})` : ''}. Reset Emergency Stop in Computer Use settings before invoking @computer-use.`;
+      const message = `Zablokowano przez Emergency Stop${state.reason ? ` (${state.reason})` : ''} — wyłącz go na górnym pasku, aby wznowić.`;
       opts.emitError({ type: 'error', message }); return null;
     }
     if (!agent || !agentHasAnyComputerPermission(agent)) {

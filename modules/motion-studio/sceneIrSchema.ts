@@ -1,10 +1,36 @@
 import { z } from 'zod';
+import {
+  AudioTrackSchema,
+  MotionAspectSchema,
+  MotionQualityProfileSchema,
+  MotionSfxCueSchema,
+  MotionSfxTypeSchema,
+  ProjectAssetSchema,
+  SceneV2MetaFields,
+  getProfileRenderMode,
+  resolveProfileDimensions,
+  type AudioTrack,
+  type LayerKeyframe,
+  type MotionAspect,
+  type MotionQualityProfile,
+  type ProjectAsset,
+  type SceneLayer,
+} from './sceneIrV2Types.ts';
 
-export const MotionQualityProfileSchema = z.enum(['preview_540p', 'standard_1080p']);
-export const MotionAspectSchema = z.enum(['9:16', '16:9', '1:1']);
+export {
+  AudioTrackSchema,
+  MotionAspectSchema,
+  MotionQualityProfileSchema,
+  MotionSfxCueSchema,
+  MotionSfxTypeSchema,
+  ProjectAssetSchema,
+  getProfileRenderMode,
+  resolveProfileDimensions,
+};
+export type { AudioTrack, LayerKeyframe, MotionAspect, MotionQualityProfile, ProjectAsset, SceneLayer };
+
 export const MotionFpsSchema = z.union([z.literal(30), z.literal(60)]);
 export const MotionTransitionSchema = z.enum(['zoom_blur', 'whip_pan', 'cross_dissolve', 'flash_cut']);
-export const MotionSfxTypeSchema = z.enum(['whoosh', 'pop', 'tick', 'click', 'riser', 'impact']);
 export const MotionStylePresetSchema = z.enum([
   'apple_dark',
   'linear_indigo',
@@ -19,6 +45,7 @@ export const LngLatSchema = z.tuple([
 ]);
 
 export const Map3DFlyoverSceneSchema = z.object({
+  ...SceneV2MetaFields,
   type: z.literal('map_3d_flyover'),
   durationWeight: z.number().finite().min(0.4).max(4).optional(),
   from: LngLatSchema,
@@ -40,6 +67,7 @@ export const MockCardSchema = z.object({
 });
 
 export const AppShowcase3DSceneSchema = z.object({
+  ...SceneV2MetaFields,
   type: z.literal('app_showcase_3d'),
   durationWeight: z.number().finite().min(0.4).max(4).optional(),
   headline: z.string().trim().min(1).max(70),
@@ -55,6 +83,7 @@ export const AppShowcase3DSceneSchema = z.object({
 });
 
 export const KineticTitleSceneSchema = z.object({
+  ...SceneV2MetaFields,
   type: z.literal('kinetic_title'),
   durationWeight: z.number().finite().min(0.4).max(4).optional(),
   headline: z.string().trim().min(1).max(80),
@@ -65,6 +94,7 @@ export const KineticTitleSceneSchema = z.object({
 });
 
 export const ProgressRevealSceneSchema = z.object({
+  ...SceneV2MetaFields,
   type: z.literal('progress_reveal'),
   durationWeight: z.number().finite().min(0.4).max(4).optional(),
   label: z.string().trim().min(1).max(60),
@@ -74,20 +104,48 @@ export const ProgressRevealSceneSchema = z.object({
   brandText: z.string().trim().max(48).optional(),
 });
 
+export const ShaderPresetSchema = z.enum(['aurora_nebula', 'neon_grid', 'liquid_gradient', 'film_grain_glow']);
+
+export const ThreeDSceneSchema = z.object({
+  ...SceneV2MetaFields,
+  type: z.literal('three_d_scene'),
+  durationWeight: z.number().finite().min(0.4).max(4).optional(),
+  headline: z.string().trim().max(80).optional(),
+  subheadline: z.string().trim().max(120).optional(),
+  stagePreset: z.enum(['glass_monoliths', 'orbital_rings', 'cyber_prism']).default('glass_monoliths'),
+  cameraPreset: z.enum(['orbit', 'dolly_in', 'tracking', 'tilt_reveal']).default('orbit'),
+  cameraIntensity: z.number().finite().min(0.2).max(2).default(1),
+  backdropPreset: ShaderPresetSchema.default('aurora_nebula'),
+  particleCount: z.number().int().min(0).max(160).default(42),
+  modelAssetPath: z.string().trim().max(300).optional(),
+});
+
+export const ShaderBackdropSceneSchema = z.object({
+  ...SceneV2MetaFields,
+  type: z.literal('shader_backdrop'),
+  durationWeight: z.number().finite().min(0.4).max(4).optional(),
+  preset: ShaderPresetSchema.default('aurora_nebula'),
+  headline: z.string().trim().max(80).optional(),
+  subheadline: z.string().trim().max(120).optional(),
+  speed: z.number().finite().min(0.1).max(4).default(1),
+  glowIntensity: z.number().finite().min(0.1).max(2).default(1),
+});
+
 export const CinematicSceneSchema = z.discriminatedUnion('type', [
   Map3DFlyoverSceneSchema,
   AppShowcase3DSceneSchema,
   KineticTitleSceneSchema,
   ProgressRevealSceneSchema,
+  ThreeDSceneSchema,
+  ShaderBackdropSceneSchema,
 ]);
 
-export const MotionSfxCueSchema = z.object({
-  timeSec: z.number().finite().min(0),
-  type: MotionSfxTypeSchema,
-  volume: z.number().finite().min(0.05).max(1).default(0.7),
-});
-
 export const CinematicSceneIRSchema = z.object({
+  schemaVersion: z.union([z.literal(1), z.literal(2)]).optional(),
+  projectId: z.string().uuid().optional(),
+  styleProfileRef: z.string().trim().min(1).max(120).optional(),
+  assets: z.array(ProjectAssetSchema).optional(),
+  audioTracks: z.array(AudioTrackSchema).optional(),
   project: z.object({
     title: z.string().trim().min(1).max(80),
     durationSec: z.number().finite().min(6).max(30),
@@ -105,30 +163,26 @@ export const CinematicSceneIRSchema = z.object({
   scenes: z.array(CinematicSceneSchema).min(2).max(8),
   transitions: z.array(MotionTransitionSchema).default(['zoom_blur']),
   sfx: z.array(MotionSfxCueSchema).default([]),
+  socialCaptions: z.object({
+    youtube: z.string().max(4000).optional(),
+    tiktok: z.string().max(2200).optional(),
+    instagram: z.string().max(2200).optional(),
+  }).optional(),
 });
 
-export type MotionQualityProfile = z.infer<typeof MotionQualityProfileSchema>;
-export type MotionAspect = z.infer<typeof MotionAspectSchema>;
 export type MotionTransition = z.infer<typeof MotionTransitionSchema>;
 export type MotionStylePreset = z.infer<typeof MotionStylePresetSchema>;
 export type Map3DFlyoverSceneIR = z.infer<typeof Map3DFlyoverSceneSchema>;
 export type AppShowcase3DSceneIR = z.infer<typeof AppShowcase3DSceneSchema>;
 export type KineticTitleSceneIR = z.infer<typeof KineticTitleSceneSchema>;
 export type ProgressRevealSceneIR = z.infer<typeof ProgressRevealSceneSchema>;
+export type ThreeDSceneIR = z.infer<typeof ThreeDSceneSchema>;
+export type ShaderBackdropSceneIR = z.infer<typeof ShaderBackdropSceneSchema>;
 export type CinematicSceneIRItem = z.infer<typeof CinematicSceneSchema>;
 export type CinematicSceneIR = z.infer<typeof CinematicSceneIRSchema>;
 
-export function resolveProfileDimensions(
-  aspect: MotionAspect,
-  profile: MotionQualityProfile = 'standard_1080p',
-): { width: number; height: number } {
-  const isPreview = profile === 'preview_540p';
-  if (aspect === '16:9') return isPreview ? { width: 960, height: 540 } : { width: 1920, height: 1080 };
-  if (aspect === '1:1') return isPreview ? { width: 540, height: 540 } : { width: 1080, height: 1080 };
-  return isPreview ? { width: 540, height: 960 } : { width: 1080, height: 1920 };
-}
-
 const BANNED_GENERIC_RE = /\b(?:dashboard|explore the future)\b/i;
+const OUTDATED_MODEL_RE = /\bgemini\s*2\.5\b/i;
 
 function collectUserFacingStrings(ir: CinematicSceneIR): string[] {
   const texts: string[] = [ir.project.title];
@@ -140,6 +194,8 @@ function collectUserFacingStrings(ir: CinematicSceneIR): string[] {
       for (const c of s.mockCards) texts.push(c.title, c.metric ?? '', c.badge ?? '', c.description ?? '');
     } else if (s.type === 'kinetic_title') {
       texts.push(s.headline, s.kicker ?? '', s.emphasisWord ?? '', ...(s.words ?? []));
+    } else if (s.type === 'three_d_scene' || s.type === 'shader_backdrop') {
+      texts.push(s.headline ?? '', s.subheadline ?? '');
     } else {
       texts.push(s.label, s.doneText, s.brandText ?? '');
     }
@@ -154,6 +210,9 @@ export function validateSceneIrContent(
   for (const t of texts) {
     if (BANNED_GENERIC_RE.test(t)) {
       return { ok: false, error: `Zabroniony generyczny tekst w Scene IR: "${t}". Użyj konkretnej treści z promptu.` };
+    }
+    if (OUTDATED_MODEL_RE.test(t)) {
+      return { ok: false, error: `Przestarzała nazwa modelu w Scene IR: "${t}". Użyj aktualnych nazw (Gemini 4, GPT-5, Claude Sonnet, Llama 4, Groq).` };
     }
     if (/^\s*AI\s*$/i.test(t)) {
       return { ok: false, error: `Samodzielny napis "AI" jest zbyt generyczny. Użyj konkretnej nazwy lub hasła.` };

@@ -19,9 +19,11 @@ export interface EmergencyStopState {
   queuedCount: number;
 }
 
+export const EMERGENCY_STOP_MESSAGE_PL = 'Zablokowano przez Emergency Stop — wyłącz go na górnym pasku, aby wznowić.';
+
 export class EmergencyStopError extends Error {
   readonly code = 'EMERGENCY_STOP_ACTIVE';
-  constructor(message = 'Emergency Stop is active. All Computer Use actions are blocked.') {
+  constructor(message = EMERGENCY_STOP_MESSAGE_PL) {
     super(message);
     this.name = 'EmergencyStopError';
   }
@@ -182,8 +184,8 @@ class ComputerUseKillSwitch {
     if (this.isStopped()) {
       throw new EmergencyStopError(
         this.reason
-          ? `Emergency Stop is active (${this.reason}). Release Emergency Stop before executing any computer actions.`
-          : 'Emergency Stop is active. Release Emergency Stop before executing any computer actions.',
+          ? `${EMERGENCY_STOP_MESSAGE_PL} (${this.reason})`
+          : EMERGENCY_STOP_MESSAGE_PL,
       );
     }
     if (expectedEpoch !== undefined && this.epoch !== expectedEpoch) {
@@ -282,8 +284,8 @@ class ComputerUseKillSwitch {
       return Promise.reject(
         new EmergencyStopError(
           this.reason
-            ? `Emergency Stop is active (${this.reason}). Action blocked.`
-            : 'Emergency Stop is active. Action blocked.',
+            ? `${EMERGENCY_STOP_MESSAGE_PL} (${this.reason})`
+            : EMERGENCY_STOP_MESSAGE_PL,
         ),
       );
     }

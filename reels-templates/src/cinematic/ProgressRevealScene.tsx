@@ -28,18 +28,21 @@ export const ProgressRevealScene: React.FC<Props> = ({ scene, style, durationInF
     extrapolateRight: 'clamp',
   });
 
+  const continuousScale = interpolate(frame, [0, Math.max(1, durationInFrames - 1)], [1.0, 1.06]);
+  const bgShift = interpolate(frame, [0, Math.max(1, durationInFrames - 1)], [0, 16]);
   const barWidth = isPortrait ? Math.round(width * 0.8) : Math.min(820, Math.round(width * 0.68));
 
   return (
     <AbsoluteFill
       style={{
-        background: `radial-gradient(circle at 50% 48%, ${style.primaryColor}22, ${style.bgColor} 66%)`,
+        background: `radial-gradient(circle at ${44 + bgShift * 0.7}% ${44 + bgShift * 0.35}%, ${style.primaryColor}28, ${style.bgColor} 66%)`,
         fontFamily: `'${style.fontFamily}', system-ui, sans-serif`,
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
         padding: `${Math.round(height * 0.1)}px ${Math.round(width * 0.08)}px`,
+        transform: `scale(${continuousScale.toFixed(4)})`,
         overflow: 'hidden',
       }}
     >

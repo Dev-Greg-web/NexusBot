@@ -48,6 +48,7 @@ function createBackendEventHandler(deps) {
     }
     if (evt.type === 'live.annotation' && p.annotation) { overlay.sendAnnotation?.(p.annotation); liveWindow.send('live:event', evt); return; }
     if (evt.type === 'live.annotations_clear') { overlay.clearAnnotations?.(); liveWindow.send('live:event', evt); return; }
+    if (evt.type === 'gemini_workflow_guide') { state.geminiGuide = p.type ? p : { ...p, type: 'gemini_workflow_guide' }; pushState(); return; }
     if (evt.type?.startsWith('live.')) { liveWindow.send('live:event', evt); return; }
     if (evt.type === 'computer.overlay') { overlay.handleOverlayEvent(p); return; }
     if (evt.type === 'computer.emergency_stop') {

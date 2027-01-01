@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-  Activity, Bell, CalendarClock, Command, FolderOpen, GitBranch, GraduationCap,
+  Activity, Bell, CalendarClock, Clapperboard, Command, FolderOpen, GitBranch, GraduationCap,
   MessageSquare, Monitor, Moon, MoreHorizontal, OctagonAlert, Radar, Settings,
   ShieldCheck, Sun, X,
 } from 'lucide-react';
@@ -30,6 +30,7 @@ const PRIMARY_TABS: Array<{ id: ActiveAppView; label: string; Icon: typeof Messa
 ];
 
 const MORE_VIEWS: Array<{ id: ActiveAppView; label: string; Icon: typeof Radar }> = [
+  { id: 'studio', label: 'Video Studio', Icon: Clapperboard },
   { id: 'mission', label: 'Mission Control', Icon: Radar },
   { id: 'learning', label: 'Nauka', Icon: GraduationCap },
   { id: 'pulse', label: 'Pulse', Icon: Activity },

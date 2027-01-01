@@ -106,7 +106,7 @@ describe('Block 2: MediaVault inline PDF, dedup, Polish transliteration & Quiz/D
     expect(handled).toBe(true);
     expect(m.status).toBe(200);
     expect(m.headers['content-type']).toBe('application/pdf');
-    expect(m.headers['content-disposition']).toMatch(/^inline; filename="raport_wynikow\.pdf"$/);
+    expect(m.headers['content-disposition']).toMatch(/^inline; filename="raport_wynikow\.pdf"(?:; filename\*=UTF-8''raport_wynikow\.pdf)?$/);
     expect(m.headers['x-frame-options']).toBeUndefined();
   });
 

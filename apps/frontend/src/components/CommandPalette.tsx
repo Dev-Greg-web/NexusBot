@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Activity, CalendarClock, Folder, FolderOpen, GitBranch, GraduationCap, MessageSquare, Monitor,
+  Activity, CalendarClock, Clapperboard, Folder, FolderOpen, GitBranch, GraduationCap, MessageSquare, Monitor,
   OctagonAlert, Plus, Radar, Search, Settings, ShieldAlert, SunMoon, Plug,
 } from 'lucide-react';
 import type { Bot } from '../types/bot';
@@ -57,6 +57,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       { id: 'v-wf', group: 'Widoki', label: 'Workflows (Canvas)', Icon: GitBranch, run: closeAnd(() => onSelectView('workflows')) },
       { id: 'v-mission', group: 'Widoki', label: 'Mission Control', Icon: Radar, run: closeAnd(() => onSelectView('mission')) },
       { id: 'v-media', group: 'Widoki', label: 'Media Vault', Icon: FolderOpen, run: closeAnd(() => onSelectView('media')) },
+      { id: 'v-studio', group: 'Widoki', label: 'Video Studio', Icon: Clapperboard, run: closeAnd(() => onSelectView('studio')) },
       { id: 'v-learn', group: 'Widoki', label: 'Learning Studio', Icon: GraduationCap, run: closeAnd(() => onSelectView('learning')) },
       { id: 'v-sched', group: 'Widoki', label: 'Zaplanowane zadania', Icon: CalendarClock, run: closeAnd(() => onSelectView('schedules')) },
       { id: 'v-pulse', group: 'Widoki', label: 'Proactive Pulse', Icon: Activity, run: closeAnd(() => onSelectView('pulse')) },
