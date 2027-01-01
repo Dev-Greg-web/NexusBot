@@ -4,6 +4,7 @@ import {
   MessageSquare, Monitor, Moon, OctagonAlert, Radar, Settings, ShieldCheck, Sun,
 } from 'lucide-react';
 import type { ThemeMode } from '../types/bot';
+import { useExperimentalFeatures } from '../hooks/useExperimentalFeatures';
 import { NexusLogo } from './NexusLogo';
 
 export type ActiveAppView = 'chat' | 'workflows' | 'mission' | 'media' | 'studio' | 'learning' | 'schedules' | 'pulse' | 'computer';
@@ -37,11 +38,15 @@ const NAV_ITEMS: Array<{ id: ActiveAppView; label: string; Icon: typeof MessageS
   { id: 'computer', label: 'Pulpit', Icon: Monitor },
 ];
 
+const EXPERIMENTAL_VIEWS = new Set<ActiveAppView>(['mission', 'learning', 'studio', 'computer']);
+
 export const ActivityRail: React.FC<ActivityRailProps> = ({
   activeView, theme, unreadNotifications, pendingApprovals = 0, emergencyStopped,
   onSelectView, onOpenCommandPalette, onOpenNotifications, onOpenApprovals,
   onToggleTheme, onEmergencyStop, onOpenSettings,
 }) => {
+  const [showExperimental] = useExperimentalFeatures();
+  const visibleItems = showExperimental ? NAV_ITEMS : NAV_ITEMS.filter((item) => !EXPERIMENTAL_VIEWS.has(item.id));
   const [collapsed, setCollapsed] = useState<boolean>(() => {
     try { return localStorage.getItem(RAIL_STORAGE_KEY) === '1'; } catch { return false; }
   });
@@ -89,7 +94,7 @@ export const ActivityRail: React.FC<ActivityRailProps> = ({
           </button>
         </div>
 
-        {NAV_ITEMS.map(({ id, label, Icon }) => {
+        {visibleItems.map(({ id, label, Icon }) => {
           const active = activeView === id;
           return (
             <button

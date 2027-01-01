@@ -4,6 +4,7 @@ import type { Bot } from '../types/bot';
 import type { WorkspaceItem } from '../utils/workspacesApi';
 import { SidebarBotRow } from './SidebarBotRow';
 import { AppStudioWorkspace } from './app-studio/AppStudioWorkspace';
+import { useExperimentalFeatures } from '../hooks/useExperimentalFeatures';
 import { WorkspaceSwitcher } from './WorkspaceSwitcher';
 
 interface SidebarProps {
@@ -43,6 +44,7 @@ export function Sidebar({
   appVersion,
   onOpenAbout,
 }: SidebarProps) {
+  const [showExperimental] = useExperimentalFeatures();
   const [pinnedOpen, setPinnedOpen] = useState(true);
   const [rosterOpen, setRosterOpen] = useState(true);
   const [appStudioOpen, setAppStudioOpen] = useState(false);
@@ -253,20 +255,22 @@ export function Sidebar({
           <span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" />
           <span className="font-mono">NEXUS {appVersion ? `v${appVersion.replace(/^v/i, '')}` : 'v—'}</span>
         </button>
-        <button
-          type="button"
-          onClick={() => {
-            setAppStudioOpen(true);
-            onCloseMobile();
-          }}
-          className="inline-flex items-center gap-1 rounded-lg border border-[#2563EB]/35 bg-[#2563EB]/10 px-2 py-1 text-[11px] font-semibold text-sky-300 transition-colors hover:bg-[#2563EB]/20 cursor-pointer"
-          title="Otwórz NEXUS App Studio Lite"
-        >
-          <Sparkles className="h-3 w-3" />
-          App Studio
-        </button>
+        {showExperimental && (
+          <button
+            type="button"
+            onClick={() => {
+              setAppStudioOpen(true);
+              onCloseMobile();
+            }}
+            className="inline-flex items-center gap-1 rounded-lg border border-[#2563EB]/35 bg-[#2563EB]/10 px-2 py-1 text-[11px] font-semibold text-sky-300 transition-colors hover:bg-[#2563EB]/20 cursor-pointer"
+            title="Otwórz NEXUS App Studio Lite"
+          >
+            <Sparkles className="h-3 w-3" />
+            App Studio
+          </button>
+        )}
       </div>
-      <AppStudioWorkspace isOpen={appStudioOpen} onClose={() => setAppStudioOpen(false)} />
+      {showExperimental && <AppStudioWorkspace isOpen={appStudioOpen} onClose={() => setAppStudioOpen(false)} />}
     </aside>
   );
 

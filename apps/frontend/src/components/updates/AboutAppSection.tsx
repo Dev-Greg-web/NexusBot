@@ -1,4 +1,5 @@
 import { CheckCircle2, Download, Loader2, RefreshCw, Sparkles } from 'lucide-react';
+import { useExperimentalFeatures } from '../../hooks/useExperimentalFeatures';
 import { NexusLogo } from '../NexusLogo';
 import type { AppUpdaterController } from './useAppUpdater';
 import { formatVersionBadge } from './updaterTypes';
@@ -9,6 +10,7 @@ interface AboutAppSectionProps {
 
 export function AboutAppSection({ updater }: AboutAppSectionProps) {
   const { updaterState, appInfo, currentVersion, modeLabel, isSupported } = updater;
+  const [showExperimental, setShowExperimental] = useExperimentalFeatures();
   const versionBadge = formatVersionBadge(currentVersion);
   const availableBadge = formatVersionBadge(updaterState.availableVersion);
   const isChecking = updaterState.status === 'checking';
@@ -47,6 +49,26 @@ export function AboutAppSection({ updater }: AboutAppSectionProps) {
             Co nowego w tej wersji
           </button>
         </div>
+      </div>
+
+      {/* Experimental Beta toggle */}
+      <div className="rounded-2xl border border-white/[0.08] bg-[#141417] p-4">
+        <label className="flex cursor-pointer items-center justify-between gap-3">
+          <div>
+            <h4 className="text-[13.5px] font-semibold text-zinc-100">
+              Pokaż funkcje eksperymentalne (Beta)
+            </h4>
+            <p className="mt-0.5 text-[12px] text-zinc-400">
+              Domyślnie wyłączone dla czystego widoku Rdzenia. Włączenie pokazuje: Mission Control, Nauka, Video Studio, App Studio i Pulpit.
+            </p>
+          </div>
+          <input
+            type="checkbox"
+            checked={showExperimental}
+            onChange={(e) => setShowExperimental(e.target.checked)}
+            className="h-4.5 w-4.5 shrink-0 accent-[#10B981] cursor-pointer"
+          />
+        </label>
       </div>
 
       {/* Auto-update panel */}

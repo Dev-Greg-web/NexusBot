@@ -266,7 +266,10 @@ if (isEntrypoint && process.env.NEXUS_NO_LISTEN !== '1') {
     console.error('[nexus-api] uncaughtException:', redactSecrets(err.message));
   });
   loadDotEnvFile();
-  validateStartupEnv();
+  try { validateStartupEnv(); } catch (err) {
+    console.error('[nexus-api] Startup env validation failed:', redactSecrets(err instanceof Error ? err.message : String(err)));
+    process.exit(1);
+  }
   const cfg = getRuntimeConfig();
   const srv = createAppServer();
   void startBackendRuntime()
