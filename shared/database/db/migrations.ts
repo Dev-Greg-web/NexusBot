@@ -6,6 +6,7 @@ import {
   PERSISTENT_MISSIONS_MIGRATION,
 } from './migrationPersistentMissions.ts';
 import { CHAT_COMPACTION_MIGRATION } from './migrationCompaction.ts';
+import { PRICE_WATCHERS_MIGRATION } from './migrationPriceWatchers.ts';
 
 export { MIGRATIONS, type Migration };
 
@@ -15,6 +16,7 @@ const ALL_MIGRATIONS: Migration[] = [
   PERSISTENT_MISSIONS_MIGRATION,
   PERSISTENT_MISSIONS_AUTONOMOUS_MIGRATION,
   CHAT_COMPACTION_MIGRATION,
+  PRICE_WATCHERS_MIGRATION,
 ];
 
 export interface AppliedMigration {

@@ -15,6 +15,7 @@ import {
   saveGitHubClientId,
   startGitHubDeviceFlow,
 } from '../../../modules/mcp/githubDeviceAuth.ts';
+import { handleTelegramRoutes } from './telegramRoutes.ts';
 
 type ReadJsonBody = (req: IncomingMessage) => Promise<Record<string, unknown>>;
 type SendJson = (res: ServerResponse, status: number, payload: unknown) => void;
@@ -41,6 +42,9 @@ export async function handleIntegrationsRoutes(
   sendJson: SendJson,
   readJsonBody: ReadJsonBody,
 ): Promise<boolean> {
+  if (pathname.startsWith('/api/integrations/telegram/')) {
+    return handleTelegramRoutes(method, pathname, req, res, sendJson, readJsonBody);
+  }
   if (method === 'GET' && pathname === '/api/integrations/oauth/status') {
     sendJson(res, 200, {
       github: getGitHubDeviceStatus(),

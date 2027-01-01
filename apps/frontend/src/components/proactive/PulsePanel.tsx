@@ -6,6 +6,7 @@ import {
   triggerHeartbeatNow, updatePulseSettings,
   type ProactiveMode, type ProactiveProposal, type ProactiveSettings, type ProactiveSignal,
 } from '../../utils/proactivePulseApi.ts';
+import { PriceWatchersSection } from './PriceWatchersSection.tsx';
 
 const MODES: ProactiveMode[] = ['off', 'shadow', 'balanced', 'high'];
 
@@ -162,6 +163,8 @@ export const PulsePanel: React.FC = () => {
             )}
           </div>
         )}
+
+        <PriceWatchersSection />
       </div>
     </div>
   );

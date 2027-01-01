@@ -13,6 +13,7 @@ import {
   type OAuthProviderStatus,
 } from '../../utils/integrationsApi';
 import { formatUserFriendlyError } from '../../utils/userFriendlyError';
+import { TelegramIntegrationCard } from './TelegramIntegrationCard';
 
 export function IntegrationsSettingsTab() {
   const [github, setGithub] = useState<GitHubDeviceStatus>({ connected: false, accountLabel: null, hasClientId: false });
@@ -119,6 +120,8 @@ export function IntegrationsSettingsTab() {
 
       {error && <div className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-3.5 py-2 text-[12px] text-rose-200">{error}</div>}
       {statusMsg && <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2 text-[12px] text-emerald-300">{statusMsg}</div>}
+
+      <TelegramIntegrationCard />
 
       {/* GitHub Device Flow tile */}
       <div className="rounded-xl border border-white/[0.08] bg-[#141417] p-4 space-y-2.5">

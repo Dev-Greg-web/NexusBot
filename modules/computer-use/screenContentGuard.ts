@@ -8,6 +8,9 @@ export const UNTRUSTED_SCREEN_TOOLS = new Set([
   'uia_inspect_window',
   'uia_action',
   'connector_ai_prepare',
+  'gmail_read_unread',
+  'calendar_read_events',
+  'price_watcher_fetch',
 ]);
 
 export function wrapUntrustedScreenContent(toolName: string, rawText: string): string {

@@ -5,13 +5,32 @@ import { buildScheduleDedupeKey, getNextRunAt } from './cron.ts';
 import { emitTaskEvent } from '../../shared/event-hub/eventHub.ts';
 import { ingestAndEvaluateEvent } from '../proactive/proactiveEngine.ts';
 import { bindPersistentMissionKillSwitch, tickPersistentMissions } from '../missions/persistentMissionRunner.ts';
+import { runProactiveBriefingTick } from '../proactive/proactiveBriefingEngine.ts';
+import { startTelegramPolling, stopTelegramPolling } from '../integrations/telegram/telegramBridge.ts';
 
 const DEFAULT_TICK_MS = 15_000;
+const BRIEFING_INTERVAL_MS = 30 * 60_000;
 
 let timer: ReturnType<typeof setInterval> | null = null;
 let ticking = false;
 let persistentTickInFlight = false;
+let briefingTickInFlight = false;
+let lastBriefingTickMs = 0;
 let stopped = true;
+
+function maybeRunBriefingTick(now: Date): void {
+  const ms = now.getTime();
+  if (briefingTickInFlight || ms - lastBriefingTickMs < BRIEFING_INTERVAL_MS) return;
+  lastBriefingTickMs = ms;
+  briefingTickInFlight = true;
+  void runProactiveBriefingTick({ now })
+    .catch((err) => {
+      console.error('[nexus-scheduler] Briefing tick error:', err instanceof Error ? err.message : String(err));
+    })
+    .finally(() => {
+      briefingTickInFlight = false;
+    });
+}
 
 export interface ScheduleTickResult {
   checked: number;
@@ -31,6 +50,7 @@ export function tickScheduler(now: Date = new Date()): ScheduleTickResult {
           persistentTickInFlight = false;
         });
     }
+    maybeRunBriefingTick(now);
     return { checked: 0, fired: 0, errors: [] };
   }
   const db = getDatabase();
@@ -99,6 +119,7 @@ export function tickScheduler(now: Date = new Date()): ScheduleTickResult {
         persistentTickInFlight = false;
       });
   }
+  maybeRunBriefingTick(now);
 
   return { checked: due.length, fired, errors };
 }
@@ -107,6 +128,7 @@ export function startScheduler(tickMs = DEFAULT_TICK_MS): void {
   if (!stopped) return;
   stopped = false;
   bindPersistentMissionKillSwitch();
+  try { startTelegramPolling(); } catch { /* ignore */ }
   // Run once shortly after boot to catch up missed slots (idempotently via dedupeKey)
   try {
     tickScheduler();
@@ -128,6 +150,7 @@ export function startScheduler(tickMs = DEFAULT_TICK_MS): void {
 
 export function stopScheduler(): void {
   stopped = true;
+  stopTelegramPolling();
   if (timer) {
     clearInterval(timer);
     timer = null;

@@ -7,6 +7,7 @@ import { ProactivePulseRepository } from '../../../modules/proactive/proactivePu
 import { runChatSignalAnalyzer } from '../../../modules/proactive/chatSignalAnalyzer.ts';
 import { runProactiveHeartbeat } from '../../../modules/proactive/proactiveHeartbeat.ts';
 import { acceptProposal, dismissProposal } from '../../../modules/proactive/proactiveProposalExecutor.ts';
+import { handleProactiveWatcherRoutes } from './proactiveWatcherRoutes.ts';
 
 type SendJson = (res: ServerResponse, status: number, payload: unknown) => void;
 type ReadJsonBody = (req: IncomingMessage) => Promise<Record<string, unknown>>;
@@ -53,6 +54,9 @@ export async function handleProactivePulseRoutes(
   }
 
   if (!pathname.startsWith('/api/proactive/')) return false;
+  if (pathname.startsWith('/api/proactive/watchers')) {
+    return handleProactiveWatcherRoutes(method, pathname, req, res, readJsonBody, sendJson);
+  }
   if (isCloudPostgresActive()) {
     const pgRepo = getPgRepos().proactivePulse;
     if (pathname === '/api/proactive/settings') {

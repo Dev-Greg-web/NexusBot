@@ -26,4 +26,23 @@ export const MIGRATIONS_PG_V4: PgMigration[] = [
       );
     `,
   },
+  {
+    version: 10,
+    name: '0010_pg_price_watchers',
+    sql: `
+      CREATE TABLE IF NOT EXISTS price_watchers (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        url TEXT NOT NULL,
+        target_price DOUBLE PRECISION,
+        currency TEXT NOT NULL DEFAULT 'PLN',
+        last_price DOUBLE PRECISION,
+        last_availability TEXT,
+        last_hash TEXT,
+        last_checked_at TEXT,
+        enabled INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL
+      );
+    `,
+  },
 ];

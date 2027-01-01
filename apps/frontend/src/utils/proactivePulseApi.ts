@@ -55,3 +55,32 @@ export const dismissPulseProposal = (id: string, note?: string) =>
   fetchJson(`/api/proactive/proposals/${encodeURIComponent(id)}/dismiss`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note }),
   });
+
+export interface PriceWatcherItem {
+  id: string;
+  title: string;
+  url: string;
+  targetPrice: number | null;
+  currency: string;
+  lastPrice: number | null;
+  lastAvailability: string | null;
+  lastCheckedAt: string | null;
+  enabled: boolean;
+}
+
+export interface PriceWatcherCheckSummary {
+  checked: number;
+  changed: number;
+  errors: Array<{ watcherId: string; error: string }>;
+}
+
+export const listPriceWatchers = () =>
+  fetchJson<{ watchers: PriceWatcherItem[] }>('/api/proactive/watchers').then((d) => d.watchers);
+export const createPriceWatcher = (input: { title: string; url: string; targetPrice?: number | null; currency?: string }) =>
+  fetchJson<{ watcher: PriceWatcherItem }>('/api/proactive/watchers', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input),
+  }).then((d) => d.watcher);
+export const deletePriceWatcher = (id: string) =>
+  fetchJson<{ ok: boolean }>(`/api/proactive/watchers/${encodeURIComponent(id)}`, { method: 'DELETE' });
+export const checkPriceWatchersNow = () =>
+  fetchJson<PriceWatcherCheckSummary>('/api/proactive/watchers/check', { method: 'POST', body: '{}' });

@@ -107,6 +107,18 @@ export function createApprovalRequest(db: DatabaseSync, input: CreateApprovalInp
   );
   const record = getApprovalRequest(db, id)!;
   tryEmit({ type: 'approval.requested', approval: record as unknown as Record<string, unknown> });
+  // Notify paired Telegram chat with inline Approve / Reject buttons (non-blocking no-op if disabled)
+  void import('../integrations/telegram/telegramConfigStore.ts')
+    .then(async ({ getTelegramConfig }) => {
+      if (!getTelegramConfig().notifyApprovals) return;
+      const { sendTelegramProactiveMessage } = await import('../integrations/telegram/telegramBridge.ts');
+      const cost = record.costLabel ? `\nKoszt: ${record.costLabel}` : '';
+      await sendTelegramProactiveMessage(
+        `🛡️ Wymagane zatwierdzenie: ${record.title}\n${record.summary}${cost}`,
+        { approvalId: record.id },
+      );
+    })
+    .catch(() => {});
   return record;
 }
 
