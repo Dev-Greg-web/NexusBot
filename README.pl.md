@@ -103,7 +103,7 @@ flowchart LR
 
 ## Licencja (Non-Commercial)
 
-Projekt jest udostępniany na licencji **[PolyForm Noncommercial License 1.0.0](LICENSE)**.
+Projekt to **kod źródłowy dostępny publicznie — darmowy do użytku osobistego i niekomercyjnego** na licencji **[PolyForm Noncommercial License 1.0.0](LICENSE)**.
 
 - **Dozwolone:** darmowy użytek prywatny, edukacyjny, naukowy i non-profit.
 - **Zabronione:** sprzedaż, dystrybucja komercyjna, płatny SaaS i użycie komercyjne bez pisemnej zgody autora.

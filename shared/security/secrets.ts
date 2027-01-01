@@ -16,6 +16,7 @@ import {
 } from './secretsCrypto.ts';
 
 export { clearMasterKeyCache, maskApiKey, protectMasterKeyWithDpapi, VaultCorruptedError, withVaultLock };
+export { redactSecrets } from './secretRedaction.ts';
 export type KeyStatus = 'active' | 'cooldown' | 'invalid';
 export interface StoredKeyEntry {
   id: string; label: string; encrypted: EncryptedPayload; maskedKey: string;

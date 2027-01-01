@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AlertCircle, Brain, Cpu, FileUp, Layers, Plug, RefreshCw, Route, SlidersHorizontal, X } from 'lucide-react';
+import { AlertCircle, Brain, Cpu, FileUp, Info, Layers, Plug, RefreshCw, Route, SlidersHorizontal, X } from 'lucide-react';
 import type { CatalogModel, ProviderId, ProviderStatus } from '../../types/ai';
 import {
   connectProvider,
@@ -15,16 +15,20 @@ import { EnvImportModal } from './EnvImportModal';
 import { ProviderCard } from './ProviderCard';
 import { SmartRouterTab } from './SmartRouterTab';
 import { ConnectorsTab } from './ConnectorsTab';
+import { AboutAppSection } from '../updates/AboutAppSection';
+import type { AppUpdaterController } from '../updates/useAppUpdater';
+
+export type SettingsTab = 'providers' | 'catalog' | 'router' | 'memory' | 'connectors' | 'dock' | 'about';
 
 interface SettingsModalProps {
   isOpen: boolean;
   onClose: () => void;
+  initialTab?: SettingsTab;
+  updater?: AppUpdaterController;
 }
 
-type SettingsTab = 'providers' | 'catalog' | 'router' | 'memory' | 'connectors' | 'dock';
-
-export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
-  const [tab, setTab] = useState<SettingsTab>('providers');
+export function SettingsModal({ isOpen, onClose, initialTab = 'providers', updater }: SettingsModalProps) {
+  const [tab, setTab] = useState<SettingsTab>(initialTab);
   const [providers, setProviders] = useState<ProviderStatus[]>([]);
   const [models, setModels] = useState<CatalogModel[]>([]);
   const [loading, setLoading] = useState(false);
@@ -60,6 +64,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
 
   useEffect(() => {
     if (!isOpen) return;
+    setTab(initialTab);
     loadStatus();
     loadModels();
     const onKey = (e: KeyboardEvent) => {
@@ -67,7 +72,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [isOpen, loadStatus, loadModels, onClose]);
+  }, [isOpen, initialTab, loadStatus, loadModels, onClose]);
 
   if (!isOpen) return null;
 
@@ -135,6 +140,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
             {navBtn('memory', 'Agent Memory', Brain)}
             {navBtn('connectors', 'Connectors', Plug)}
             {navBtn('dock', 'Dock Settings', SlidersHorizontal)}
+            {navBtn('about', 'O aplikacji', Info)}
           </nav>
 
           <div className="nx-scroll flex-1 overflow-y-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-5">
@@ -206,6 +212,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
             {tab === 'memory' && <AgentMemoryTab />}
             {tab === 'connectors' && <ConnectorsTab />}
             {tab === 'dock' && <DockSettingsTab />}
+            {tab === 'about' && updater && <AboutAppSection updater={updater} />}
           </div>
         </div>
       </div>

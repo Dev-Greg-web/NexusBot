@@ -8,13 +8,14 @@ import {
   type WorkspaceItem,
 } from '../utils/workspacesApi';
 
-export function useWorkspaceAndApprovals() {
+export function useWorkspaceAndApprovals(authReady = true) {
   const [workspaces, setWorkspaces] = useState<WorkspaceItem[]>([]);
   const [activeWorkspaceId, setActiveWorkspaceId] = useState<string>(() => loadActiveWorkspaceId());
   const [pendingApprovals, setPendingApprovals] = useState(0);
   const [isApprovalsOpen, setIsApprovalsOpen] = useState(false);
 
   useEffect(() => {
+    if (!authReady) return;
     let active = true;
     void listWorkspacesApi()
       .then((list) => {
@@ -38,7 +39,7 @@ export function useWorkspaceAndApprovals() {
       }
     });
     return () => { active = false; unsub(); };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [authReady]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const selectWorkspace = useCallback((id: string) => {
     setActiveWorkspaceId(id);

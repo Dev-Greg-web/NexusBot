@@ -224,6 +224,11 @@ export async function runMentionedTools(ctx: {
         }
       }
     } else if (id === 'code_runner') {
+      if (process.env.NEXUS_RUNTIME_MODE?.trim().toLowerCase() === 'cloud') {
+        const msg = 'unavailable_in_cloud: @code_runner jest wyłączony w trybie chmurowym (HTTP 503). Użyj lokalnej aplikacji Windows.';
+        ctx.emitStep({ id: stepId, kind: 'tool_error', title: '@code_runner', text: msg, status: 'error', timestamp: now, toolId: 'code_runner', verified: false });
+        return { contextBlock: null, error: msg };
+      }
       const codeMatch = ctx.text.match(/```(python|py|javascript|js|node|mjs)\r?\n([\s\S]*?)```/i);
       if (!codeMatch) {
         const interp = detectInterpreters();

@@ -13,6 +13,7 @@ files:
   - "scripts/*.py"
   - "scripts/artifact_themes.json"
   - "package.json"
+  - "CHANGELOG.md"
   - "!data/**"
   - "!.env"
   - "!.env.*"

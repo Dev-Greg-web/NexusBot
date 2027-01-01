@@ -4,6 +4,7 @@ import { pinArtifactToChat } from '../../hooks/usePinnedArtifacts';
 import type { ChatMessage } from '../../types/ai';
 import { resolveMessageThinkingSteps } from '../../types/thinking';
 import { extractCanvasHtml } from '../../utils/canvasExtractor';
+import { formatUserFriendlyError, redactClientError } from '../../utils/userFriendlyError';
 import type { EffortLevel, GroupedModel } from '../../utils/modelGrouping';
 import { AttachmentStrip } from '../composer/AttachmentStrip';
 import { ThinkingTimeline } from '../ThinkingTimeline';
@@ -35,11 +36,7 @@ interface ChatMessageItemProps {
 }
 
 function formatErrorText(content: string, modelId?: string): string {
-  if (/^this operation was aborted$/i.test(content.trim())) {
-    const label = modelId ? ` dla modelu "${modelId}"` : '';
-    return `Żądanie przekroczyło limit czasu lub zostało przerwane${label}. Kliknij Retry lub przełącz się na openrouter/free.`;
-  }
-  return content;
+  return formatUserFriendlyError(content, modelId);
 }
 
 const GEMINI_FLASH_FALLBACK: GroupedModel = {
@@ -73,7 +70,7 @@ export const ChatMessageItem = memo(function ChatMessageItem({
 
   const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText(msg.content);
+      await navigator.clipboard.writeText(msg.error ? redactClientError(msg.content) : msg.content);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1600);
     } catch { /* ignore */ }
@@ -238,6 +235,14 @@ export const ChatMessageItem = memo(function ChatMessageItem({
           >
             <ArrowRightLeft className="h-3 w-3" />
             {switchLabel}
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleCopy()}
+            className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-white/10 bg-[var(--nx-surface)] px-2.5 text-[11.5px] font-medium text-[var(--nx-text-secondary)] transition-colors hover:bg-[var(--nx-surface-hover)] hover:text-[var(--nx-text)] cursor-pointer"
+          >
+            {copied ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+            {copied ? 'Skopiowano' : 'Kopiuj szczegóły'}
           </button>
         </div>
       )}

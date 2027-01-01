@@ -1,17 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
-import {
-  closeSync,
-  existsSync,
-  fsyncSync,
-  openSync,
-  readFileSync,
-  renameSync,
-  statSync,
-  unlinkSync,
-  writeSync,
-} from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { writeFileAtomicSyncWithRetry } from '../utils/atomicWrite.ts';
 
 export interface EncryptedPayload {
   iv: string;
@@ -71,48 +62,12 @@ function applyOwnerOnlyAcl(filePath: string): void {
 }
 
 export function writeFileAtomic(filePath: string, content: string, tightenAcl = false): void {
-  const tmpPath = `${filePath}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
-  let fd: number | null = null;
-  try {
-    fd = openSync(tmpPath, 'w', 0o600);
-    writeSync(fd, content, 0, 'utf8');
-    fsyncSync(fd);
-    closeSync(fd);
-    fd = null;
-
-    if (tightenAcl) applyOwnerOnlyAcl(tmpPath);
-    let lastErr: unknown;
-    for (let attempt = 0; attempt < 5; attempt++) {
-      try {
-        renameSync(tmpPath, filePath);
-        lastErr = null;
-        break;
-      } catch (err) {
-        lastErr = err;
-        const code = (err as NodeJS.ErrnoException)?.code;
-        if (code !== 'EPERM' && code !== 'EBUSY') throw err;
-        const waitUntil = Date.now() + 15 * (attempt + 1);
-        while (Date.now() < waitUntil) {
-          /* spin */
-        }
-      }
-    }
-    if (lastErr) throw lastErr;
-  } catch (err) {
-    if (fd !== null) {
-      try {
-        closeSync(fd);
-      } catch {
-        /* ignore */
-      }
-    }
-    try {
-      if (existsSync(tmpPath)) unlinkSync(tmpPath);
-    } catch {
-      /* ignore */
-    }
-    throw err;
-  }
+  writeFileAtomicSyncWithRetry(filePath, content, {
+    retries: 4,
+    baseDelayMs: 50,
+    maxDelayMs: 250,
+    onBeforeRename: tightenAcl ? applyOwnerOnlyAcl : undefined,
+  });
 }
 
 function dpapiProtect(hexKey: string): string {

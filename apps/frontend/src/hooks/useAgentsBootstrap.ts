@@ -15,6 +15,7 @@ import {
 
 export function useAgentsBootstrap(showToast: (msg: string) => void) {
   const [authRequired, setAuthRequired] = useState(false);
+  const [authReady, setAuthReady] = useState(false);
   const [bots, setBots] = useState<Bot[]>(() => loadBots());
   const [selectedBotId, setSelectedBotId] = useState<string | null>(() => {
     const saved = loadSelectedBotId();
@@ -43,6 +44,7 @@ export function useAgentsBootstrap(showToast: (msg: string) => void) {
         if (!active) return;
         hydratedRef.current = true;
         setAuthRequired(false);
+        setAuthReady(true);
         const deepAgent = new URLSearchParams(window.location.search).get('agent');
         setBots(remote);
         setSelectedBotId((prev) =>
@@ -54,8 +56,10 @@ export function useAgentsBootstrap(showToast: (msg: string) => void) {
         if (!active) return;
         if (err instanceof UnauthorizedError) {
           setAuthRequired(true);
+          setAuthReady(false);
           return;
         }
+        setAuthReady(true);
         showToast('Backend unavailable — showing cached local bots.');
       }
     })();
@@ -71,5 +75,5 @@ export function useAgentsBootstrap(showToast: (msg: string) => void) {
     saveSelectedBotId(selectedBotId);
   }, [selectedBotId]);
 
-  return { bots, setBots, selectedBotId, setSelectedBotId, authRequired };
+  return { bots, setBots, selectedBotId, setSelectedBotId, authRequired, authReady };
 }

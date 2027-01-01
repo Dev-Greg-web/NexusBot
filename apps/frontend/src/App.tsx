@@ -21,9 +21,10 @@ import { MobileBottomNav } from './components/MobileBottomNav';
 import { NotificationCenter } from './components/NotificationCenter';
 import { PulsePanel } from './components/proactive/PulsePanel';
 import { ScheduledTasksPanel } from './components/schedules/ScheduledTasksPanel';
-import { SettingsModal } from './components/settings/SettingsModal';
+import { SettingsModal, type SettingsTab } from './components/settings/SettingsModal';
 import { Sidebar } from './components/Sidebar';
-import { UpdateBanner } from './components/UpdateBanner';
+import { AppUpdatesOverlay } from './components/updates/AppUpdatesOverlay';
+import { useAppUpdater } from './components/updates/useAppUpdater';
 import { WorkflowsPanel } from './components/workflows/WorkflowsPanel';
 import { useActivitySync } from './hooks/useActivitySync';
 import { useAgentsBootstrap } from './hooks/useAgentsBootstrap';
@@ -50,6 +51,7 @@ export default function App() {
   const [theme, setTheme] = useState<ThemeMode>(() => loadTheme());
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>('providers');
   const [isCmdOpen, setIsCmdOpen] = useState(false);
   const [computerStatus, setComputerStatus] = useState<ComputerUseStatus | null>(null);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
@@ -70,18 +72,16 @@ export default function App() {
     toastTimerRef.current = window.setTimeout(() => setToast(null), 2800);
   }, []);
 
-  const { bots, setBots, selectedBotId, setSelectedBotId, authRequired } = useAgentsBootstrap(showToast);
-  const { workspaces, setWorkspaces, activeWorkspace, selectWorkspace, pendingApprovals, setPendingApprovals, isApprovalsOpen, setIsApprovalsOpen } = useWorkspaceAndApprovals();
+  const { bots, setBots, selectedBotId, setSelectedBotId, authRequired, authReady } = useAgentsBootstrap(showToast);
+  const updater = useAppUpdater(authReady);
+  const { workspaces, setWorkspaces, activeWorkspace, selectWorkspace, pendingApprovals, setPendingApprovals, isApprovalsOpen, setIsApprovalsOpen } = useWorkspaceAndApprovals(authReady);
   const { learningTarget, mediaTarget } = useCrossViewNavigation(setSelectedBotId, setActiveView, setFocusedTaskId);
 
-  useEffect(() => {
-    document.documentElement.classList.toggle('dark', theme === 'dark');
-    document.documentElement.style.colorScheme = theme;
-    saveTheme(theme);
-  }, [theme]);
+  useEffect(() => { document.documentElement.classList.toggle('dark', theme === 'dark'); document.documentElement.style.colorScheme = theme; saveTheme(theme); }, [theme]);
   useEffect(() => () => { if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current); }, []);
 
   useEffect(() => {
+    if (!authReady) return;
     let active = true;
     const applyComputerStatus = (raw: unknown) => {
       if (active && raw && typeof raw === 'object' && 'settings' in raw) {
@@ -96,7 +96,7 @@ export default function App() {
       else if (data.type?.startsWith('computer.')) void fetchComputerUseStatus().then((r) => applyComputerStatus(r?.status)).catch(() => {});
     });
     return () => { active = false; unsub(); };
-  }, []);
+  }, [authReady]);
 
   const handleEmergencyStop = useCallback(() => {
     void triggerEmergencyStop('Emergency stop from UI').then(() => showToast('Computer Use EMERGENCY STOP activated')).catch(() => {});
@@ -205,9 +205,7 @@ export default function App() {
   const showComputerBanner = Boolean(computerStatus && typeof computerStatus === 'object' && (computerStatus.settings?.mode === 'full_autonomous' || computerStatus.controllingAgentName || computerStatus.paused || computerStatus.emergencyStopped));
   const toggleTheme = useCallback(() => setTheme((t) => (t === 'dark' ? 'light' : 'dark')), []);
 
-  if (authRequired) {
-    return <CloudLoginScreen onSuccess={() => window.location.reload()} />;
-  }
+  if (authRequired) return <CloudLoginScreen onSuccess={() => window.location.reload()} />;
 
   return (
     <div className="flex h-[100dvh] w-full flex-col overflow-hidden bg-[var(--nx-bg)] text-[var(--nx-text)]">
@@ -232,6 +230,7 @@ export default function App() {
                 onSearchChange={setSearchQuery} onSelectBot={setSelectedBotId}
                 onCreateBot={openCreateModal} onOpenContextMenu={(bot, x, y) => setContextMenu({ bot, x, y })}
                 onCloseMobile={() => setIsMobileSidebarOpen(false)}
+                appVersion={updater.currentVersion} onOpenAbout={() => { setSettingsTab('about'); setIsSettingsOpen(true); }}
               />
               <ErrorBoundary label="Workspace">
                 <BotWorkspace
@@ -288,12 +287,12 @@ export default function App() {
       />
       <BotModal isOpen={modal.isOpen} mode={modal.mode} initialBot={modal.targetBot} onClose={closeModal} onSubmit={handleModalSubmit} />
       <DeleteConfirmModal bot={deleteTarget} onCancel={() => setDeleteTarget(null)} onConfirm={handleConfirmDelete} />
-      <ErrorBoundary label="Settings"><SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} /></ErrorBoundary>
+      <ErrorBoundary label="Settings"><SettingsModal isOpen={isSettingsOpen} initialTab={settingsTab} updater={updater} onClose={() => { setIsSettingsOpen(false); setSettingsTab('providers'); }} /></ErrorBoundary>
       <NotificationCenter isOpen={isNotificationsOpen} bots={bots} onClose={() => setIsNotificationsOpen(false)} onUnreadChange={setUnreadNotifications} onSelectAgent={(id) => { setSelectedBotId(id); setActiveView('chat'); }} />
       <ApprovalInboxDrawer isOpen={isApprovalsOpen} onClose={() => setIsApprovalsOpen(false)} onPendingCountChange={setPendingApprovals} />
       {toast && <div role="status" aria-live="polite" className="pointer-events-none fixed bottom-20 md:bottom-10 left-1/2 z-[60] max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-full border border-[var(--nx-border-strong)] bg-[var(--nx-surface)] px-4 py-2 text-center text-[12.5px] font-medium text-[var(--nx-text)] shadow-lg shadow-black/25">{toast}</div>}
       <DesktopControlHandoff />
-      <UpdateBanner />
+      <AppUpdatesOverlay updater={updater} />
     </div>
   );
 }

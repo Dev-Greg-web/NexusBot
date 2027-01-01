@@ -20,6 +20,8 @@ interface SidebarProps {
   onCreateBot: () => void;
   onOpenContextMenu: (bot: Bot, x: number, y: number) => void;
   onCloseMobile: () => void;
+  appVersion?: string | null;
+  onOpenAbout?: () => void;
 }
 
 export function Sidebar({
@@ -37,6 +39,8 @@ export function Sidebar({
   onCreateBot,
   onOpenContextMenu,
   onCloseMobile,
+  appVersion,
+  onOpenAbout,
 }: SidebarProps) {
   const [pinnedOpen, setPinnedOpen] = useState(true);
   const [rosterOpen, setRosterOpen] = useState(true);
@@ -233,6 +237,21 @@ export function Sidebar({
           </div>
         )}
       </nav>
+      {/* Version Footer */}
+      <div className="flex shrink-0 items-center justify-between border-t border-[var(--nx-border)] px-3 py-2">
+        <button
+          type="button"
+          onClick={() => {
+            onOpenAbout?.();
+            onCloseMobile();
+          }}
+          className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-medium text-[var(--nx-text-muted)] transition-colors hover:bg-[var(--nx-surface-hover)] hover:text-[var(--nx-text)] cursor-pointer"
+          title="O aplikacji i historia zmian"
+        >
+          <span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" />
+          <span className="font-mono">NEXUS {appVersion ? `v${appVersion.replace(/^v/i, '')}` : 'v—'}</span>
+        </button>
+      </div>
     </aside>
   );
 

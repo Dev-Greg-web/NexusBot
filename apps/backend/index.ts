@@ -35,6 +35,7 @@ import { handleLiveRoutes } from '../../modules/nexus-live/liveRoutes.ts';
 import { handleWorkflowRoutes } from '../../modules/workflows/workflowRoutes.ts';
 import { handleWorkflowScheduleRoutes } from '../../modules/workflows/workflowScheduleRoutes.ts';
 import { handleWorkspaceRoutes } from '../../modules/workspaces/workspaceRoutes.ts';
+import { handleAppMetaRoutes, getAppVersion } from './routes/appMetaRoutes.ts';
 import { handleArtifactRoutes } from './routes/artifactRoutes.ts';
 import { handleChat } from './routes/chatRoute.ts';
 import { handleCompanionRoutes } from './routes/companionRoutes.ts';
@@ -134,13 +135,13 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise
 
   if (method === 'GET' && path === '/api/health') {
     if (cfg.isCloud) {
-      sendJson(res, 200, { ok: true, service: 'nexus-cloud', mode: 'cloud', uptimeSec: Math.floor(process.uptime()), timestamp: new Date().toISOString(), worker: { running: isTaskWorkerRunning() }, scheduler: { running: isSchedulerRunning() } });
+      sendJson(res, 200, { ok: true, service: 'nexus-cloud', mode: 'cloud', version: getAppVersion(), uptimeSec: Math.floor(process.uptime()), timestamp: new Date().toISOString(), worker: { running: isTaskWorkerRunning() }, scheduler: { running: isSchedulerRunning() } });
       return;
     }
     const db = getDatabase();
     const cu = computerUseService.getStatus();
     sendJson(res, 200, {
-      ok: true, service: 'nexus-local-proxy',
+      ok: true, service: 'nexus-local-proxy', version: getAppVersion(),
       db: { ok: true, schemaVersion: getSchemaVersion(db), journalMode: getJournalMode(db) },
       worker: { running: isTaskWorkerRunning() }, scheduler: { running: isSchedulerRunning() },
       computerUse: { installed: cu.installed, running: cu.running, connected: cu.connected, toolCount: cu.toolCount, emergencyStopped: cu.emergencyStopped },
@@ -191,6 +192,7 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise
     return;
   }
 
+  if (await handleAppMetaRoutes(method, path, req, res, sendJson)) return;
   if (await handleProviderRoutes(method, path, req, res, readJsonBody, sendJson)) return;
   if (await handleKeyRoutes(method, path, req, res, readJsonBody, sendJson, buildProvidersStatus)) return;
   if (method === 'GET' && path === '/api/router/settings') { sendJson(res, 200, { settings: getRouterSettings(), cooldowns: getActiveCooldowns() }); return; }

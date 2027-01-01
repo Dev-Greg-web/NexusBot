@@ -160,10 +160,12 @@ export class CloudflareR2Storage implements ObjectStorage {
     this.bucketName = config.bucketName;
     const customEndpoint = config.endpoint?.trim() || '';
     const isCustomS3 = Boolean(customEndpoint && !customEndpoint.includes('r2.cloudflarestorage.com'));
+    const b2RegionMatch = /s3\.([a-z0-9-]+)\.backblazeb2\.com/i.exec(customEndpoint);
+    const resolvedRegion = config.region?.trim() || b2RegionMatch?.[1] || 'auto';
     this.client =
       injectedClient ??
       new S3Client({
-        region: config.region?.trim() || 'auto',
+        region: resolvedRegion,
         endpoint: customEndpoint || `https://${config.accountId}.r2.cloudflarestorage.com`,
         ...(isCustomS3 ? { forcePathStyle: true } : {}),
         credentials: {

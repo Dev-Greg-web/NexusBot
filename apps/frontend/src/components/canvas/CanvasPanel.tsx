@@ -116,33 +116,33 @@ export function CanvasPanel({ code, onChangeCode, onClose, title = 'Canvas MVP',
           : 'flex h-full w-full shrink-0 flex-col border-l border-white/10 bg-[#141417] lg:w-[46%] xl:w-[48%]'
       }
     >
-      <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-white/[0.08] px-3">
-        <div className="flex min-w-0 items-center gap-2">
-          <div className="flex items-center rounded-lg border border-white/10 bg-[#0A0A0C] p-0.5">
+      <div className="flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-1.5 border-b border-white/[0.08] px-3 py-1.5">
+        <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
+          <div className="flex shrink-0 items-center rounded-lg border border-white/10 bg-[#0A0A0C] p-0.5">
             <button
               type="button"
               onClick={() => setTab('code')}
-              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11.5px] font-medium transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11.5px] font-medium transition-colors cursor-pointer ${
                 tab === 'code' ? 'bg-[#3B82F6]/20 text-blue-300' : 'text-zinc-400 hover:text-zinc-100'
               }`}
             >
               <Code2 className="h-3.5 w-3.5" />
-              Code
+              <span className="hidden sm:inline">Code</span>
             </button>
             <button
               type="button"
               onClick={() => setTab('preview')}
-              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11.5px] font-medium transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11.5px] font-medium transition-colors cursor-pointer ${
                 tab === 'preview' ? 'bg-[#3B82F6]/20 text-blue-300' : 'text-zinc-400 hover:text-zinc-100'
               }`}
             >
               <Eye className="h-3.5 w-3.5" />
-              Preview
+              <span className="hidden sm:inline">Preview</span>
             </button>
           </div>
-          <span className="hidden truncate text-[12px] font-medium text-zinc-400 sm:inline">{title}</span>
+          <span className="hidden min-w-0 truncate text-[12px] font-medium text-zinc-400 xl:inline">{title}</span>
           {statusMsg && (
-            <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/15 px-2 py-0.5 text-[10.5px] text-emerald-300">
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-emerald-500/15 px-2 py-0.5 text-[10.5px] text-emerald-300">
               <Check className="h-3 w-3" /> {statusMsg}
             </span>
           )}

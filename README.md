@@ -119,7 +119,7 @@ npm run verify:release
 
 ## License (Non-Commercial)
 
-This project is licensed under the **[PolyForm Noncommercial License 1.0.0](LICENSE)**.
+This project is **source-available (public source code, free for personal & noncommercial use)** under the **[PolyForm Noncommercial License 1.0.0](LICENSE)**.
 
 - **Allowed:** free personal, educational, research, and non-profit use.
 - **Not allowed:** selling, commercial distribution, paid SaaS hosting, or commercial internal deployment without prior written permission from the author.

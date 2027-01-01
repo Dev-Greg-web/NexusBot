@@ -1,17 +1,7 @@
 'use strict';
 
 const { EventEmitter } = require('node:events');
-
-function formatUpdateError(err) {
-  const raw = err instanceof Error ? err.message : String(err ?? 'Unknown error');
-  if (/\b404\b|latest\.yml|cannot find/i.test(raw)) {
-    return 'Brak opublikowanego pliku latest.yml w GitHub Releases.';
-  }
-  if (/ENOTFOUND|ECONNREFUSED|ETIMEDOUT|ERR_INTERNET|network/i.test(raw)) {
-    return 'Brak połączenia z internetem podczas sprawdzania aktualizacji.';
-  }
-  return raw.slice(0, 180);
-}
+const { formatUpdateError, normalizeReleaseNotes, readPackageVersionFallback } = require('./autoUpdaterHelpers.cjs');
 
 function loadDefaultUpdater() {
   return require('electron-updater').autoUpdater;
@@ -25,25 +15,40 @@ function createAutoUpdaterController(opts = {}) {
   const env = opts.env ?? process.env;
   const logger = opts.logger ?? console;
   const isEnabled = Boolean(app && app.isPackaged) && String(env.NEXUS_RUNTIME_MODE ?? '').trim().toLowerCase() !== 'cloud';
+  const currentVersion =
+    (typeof app?.getVersion === 'function' ? String(app.getVersion()).trim() : '') ||
+    readPackageVersionFallback();
 
   let state = {
+    supported: isEnabled,
     enabled: isEnabled,
+    currentVersion,
     status: 'idle',
+    availableVersion: null,
     version: null,
+    releaseName: null,
+    releaseNotes: null,
+    downloadPercent: 0,
     percent: 0,
+    bytesPerSecond: 0,
+    transferred: 0,
+    total: 0,
     manual: false,
     message: null,
+    error: null,
   };
   let timer = null;
   let ipcRegistered = false;
   let updater = null;
+
+  const snapshot = () => ({ ...state });
 
   const emitState = (patch) => {
     state = { ...state, ...patch };
     const win = getMainWindow();
     if (win && !win.isDestroyed?.() && win.webContents && !win.webContents.isDestroyed?.()) {
       try {
-        win.webContents.send('nexus:update-status', { ...state });
+        win.webContents.send('nexus:update-status', snapshot());
       } catch {
         // Ignore send errors during window teardown
       }
@@ -66,35 +71,85 @@ function createAutoUpdaterController(opts = {}) {
 
     instance.on('checking-for-update', () => {
       logger.log?.('[auto-updater] Checking for updates...');
-      emitState({ status: 'checking', message: null });
+      emitState({ status: 'checking', message: null, error: null });
     });
 
     instance.on('update-available', (info) => {
-      const version = info?.version ?? null;
+      const version = info?.version ? String(info.version).replace(/^v/i, '') : null;
+      const releaseName = typeof info?.releaseName === 'string' ? info.releaseName.trim() || null : null;
+      const releaseNotes = normalizeReleaseNotes(info?.releaseNotes);
       logger.log?.(`[auto-updater] Update available: ${version ?? 'unknown'}`);
-      emitState({ status: 'available', version, percent: 0, message: null });
+      emitState({
+        status: 'available',
+        version,
+        availableVersion: version,
+        releaseName,
+        releaseNotes,
+        percent: 0,
+        downloadPercent: 0,
+        bytesPerSecond: 0,
+        transferred: 0,
+        total: 0,
+        message: null,
+        error: null,
+      });
     });
 
     instance.on('update-not-available', (info) => {
       logger.log?.('[auto-updater] App is up to date.');
-      emitState({ status: 'not-available', version: info?.version ?? null, percent: 0, message: null });
+      const version = info?.version ? String(info.version).replace(/^v/i, '') : null;
+      emitState({
+        status: 'not-available',
+        version,
+        availableVersion: null,
+        percent: 0,
+        downloadPercent: 0,
+        bytesPerSecond: 0,
+        message: null,
+        error: null,
+      });
     });
 
     instance.on('download-progress', (progress) => {
       const percent = Math.max(0, Math.min(100, Math.round(Number(progress?.percent ?? 0))));
-      emitState({ status: 'downloading', percent, message: null });
+      const bytesPerSecond = Math.max(0, Number(progress?.bytesPerSecond ?? 0));
+      const transferred = Math.max(0, Number(progress?.transferred ?? 0));
+      const total = Math.max(0, Number(progress?.total ?? 0));
+      emitState({
+        status: 'downloading',
+        percent,
+        downloadPercent: percent,
+        bytesPerSecond,
+        transferred,
+        total,
+        message: null,
+        error: null,
+      });
     });
 
     instance.on('update-downloaded', (info) => {
-      const version = info?.version ?? state.version ?? null;
+      const version = info?.version ? String(info.version).replace(/^v/i, '') : state.version ?? null;
+      const releaseName = typeof info?.releaseName === 'string' ? info.releaseName.trim() || state.releaseName : state.releaseName;
+      const releaseNotes = normalizeReleaseNotes(info?.releaseNotes) ?? state.releaseNotes;
       logger.log?.(`[auto-updater] Update downloaded: ${version ?? 'unknown'}`);
-      emitState({ status: 'downloaded', version, percent: 100, message: null });
+      emitState({
+        status: 'downloaded',
+        version,
+        availableVersion: version,
+        releaseName,
+        releaseNotes,
+        percent: 100,
+        downloadPercent: 100,
+        bytesPerSecond: 0,
+        message: null,
+        error: null,
+      });
     });
 
     instance.on('error', (err) => {
       const message = formatUpdateError(err);
       logger.warn?.(`[auto-updater] ${message}`);
-      emitState({ status: 'error', message });
+      emitState({ status: 'error', message, error: message, bytesPerSecond: 0 });
     });
 
     updater = instance;
@@ -102,33 +157,33 @@ function createAutoUpdaterController(opts = {}) {
   };
 
   const checkForUpdates = async (manual = false) => {
-    if (!isEnabled) return { ...state };
+    if (!isEnabled) return snapshot();
     const instance = getUpdater();
-    if (!instance) return { ...state };
-    emitState({ manual: Boolean(manual), message: null });
+    if (!instance) return snapshot();
+    emitState({ manual: Boolean(manual), message: null, error: null });
     try {
       await instance.checkForUpdates();
     } catch (err) {
       const message = formatUpdateError(err);
       logger.warn?.(`[auto-updater] Check failed: ${message}`);
-      emitState({ status: 'error', message });
+      emitState({ status: 'error', message, error: message });
     }
-    return { ...state };
+    return snapshot();
   };
 
   const downloadUpdate = async () => {
-    if (!isEnabled) return { ...state };
+    if (!isEnabled) return snapshot();
     const instance = getUpdater();
-    if (!instance) return { ...state };
+    if (!instance) return snapshot();
     try {
-      emitState({ status: 'downloading', percent: 0, message: null });
+      emitState({ status: 'downloading', percent: 0, downloadPercent: 0, bytesPerSecond: 0, message: null, error: null });
       await instance.downloadUpdate();
     } catch (err) {
       const message = formatUpdateError(err);
       logger.warn?.(`[auto-updater] Download failed: ${message}`);
-      emitState({ status: 'error', message });
+      emitState({ status: 'error', message, error: message, bytesPerSecond: 0 });
     }
-    return { ...state };
+    return snapshot();
   };
 
   const installAndRestart = async () => {
@@ -156,7 +211,7 @@ function createAutoUpdaterController(opts = {}) {
   const registerIpc = () => {
     if (!ipcMain || ipcRegistered) return;
     ipcRegistered = true;
-    ipcMain.handle('nexus:update-get-state', () => ({ ...state }));
+    ipcMain.handle('nexus:update-get-state', () => snapshot());
     ipcMain.handle('nexus:update-check', () => checkForUpdates(true));
     ipcMain.handle('nexus:update-download', () => downloadUpdate());
     ipcMain.handle('nexus:update-install', () => installAndRestart());
@@ -171,7 +226,7 @@ function createAutoUpdaterController(opts = {}) {
 
   return {
     isEnabled,
-    getState: () => ({ ...state }),
+    getState: snapshot,
     start,
     checkForUpdates,
     downloadUpdate,
@@ -190,5 +245,6 @@ class MockAutoUpdater extends EventEmitter {
 module.exports = {
   createAutoUpdaterController,
   formatUpdateError,
+  normalizeReleaseNotes,
   MockAutoUpdater,
 };

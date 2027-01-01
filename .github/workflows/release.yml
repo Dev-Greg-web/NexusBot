@@ -44,8 +44,38 @@ jobs:
           npm run build
           npm run build:server
 
+      - name: Extract release notes from CHANGELOG.md
+        id: changelog
+        shell: pwsh
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          $ver = $env:TAG_NAME.TrimStart('v')
+          $notes = ""
+          if (Test-Path "CHANGELOG.md") {
+            $raw = Get-Content -Raw -Encoding UTF8 "CHANGELOG.md"
+            $pattern = "(?ms)^##\s+v?$([regex]::Escape($ver))\b[^\r\n]*\r?\n(.*?)(?=^##\s+|\z)"
+            $m = [regex]::Match($raw, $pattern)
+            if ($m.Success) { $notes = $m.Groups[1].Value.Trim() }
+          }
+          if (-not $notes) {
+            $notes = "Wydanie NEXUS $env:TAG_NAME — sprawdź pełną historię zmian w pliku CHANGELOG.md."
+          }
+          Set-Content -Path "release-notes.md" -Value $notes -Encoding UTF8
+
       - name: Build and publish Windows NSIS installer
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npx electron-builder --win nsis --config electron-builder.yml --publish always
+
+      - name: Attach release notes to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          if (Test-Path "release-notes.md") {
+            gh release edit $env:TAG_NAME --notes-file "release-notes.md" --generate-notes
+          }

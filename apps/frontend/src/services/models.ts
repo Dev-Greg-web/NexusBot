@@ -57,7 +57,7 @@ export const FALLBACK_MODELS: SelectableModel[] = [
   // Google Gemini (active lineup Dec 2026 when API key is not yet configured)
   { id: 'gemini-3.8-flash', name: 'Gemini 3.8 Flash', provider: 'google-gemini', providerId: 'gemini', badge: 'Fast', context: '1M', isFallback: true },
   { id: 'gemini-3.5-flash-lite', name: 'Gemini 3.5 Flash-Lite', provider: 'google-gemini', providerId: 'gemini', badge: 'Fast', context: '1M', isFallback: true },
-  { id: 'gemini-2.5-flash-lite', name: 'Gemini 2.5 Flash-Lite', provider: 'google-gemini', providerId: 'gemini', badge: 'Fast', context: '1M', isFallback: true },
+  { id: 'gemini-4-hydrogen', name: 'Gemini 4 Hydrogen', provider: 'google-gemini', providerId: 'gemini', badge: 'Fast', context: '1M', isFallback: true },
   // OpenRouter
   { id: 'openrouter/auto', name: 'OpenRouter Auto', provider: 'openrouter', providerId: 'openrouter', badge: 'Auto', context: '128k', isFallback: true },
   { id: 'anthropic/claude-sonnet-4', name: 'Claude Sonnet 4', provider: 'openrouter', providerId: 'openrouter', badge: 'Pro', context: '200k', isFallback: true },
