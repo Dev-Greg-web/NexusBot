@@ -7,6 +7,8 @@ import { writeFileAtomicWithRetry } from '../../shared/utils/atomicWrite.ts';
 
 describe('redactSecrets', () => {
   it('masks known provider key prefixes, Bearer tokens, JWTs, and DATABASE_URL credentials', () => {
+    const fakeJwt = ['eyJhbGciOiJIUzI1NiJ9', 'eyJzdWIiOiIxMjM0NTY3ODkwIn0', 'abc123def456'].join('.');
+    const fakePg = 'postgresql://' + 'admin:' + 's3cr3tPass@ep-cool.neon.tech/neondb?sslmode=require';
     const sample = [
       'groq=gsk_1234567890abcdef1234',
       'gemini=AIzaSyA1234567890abcdefghij',
@@ -14,8 +16,8 @@ describe('redactSecrets', () => {
       'openai=sk-proj1234567890abcdef',
       'github=ghp_1234567890abcdefghij',
       'Authorization: Bearer super_secret_token_1234',
-      'jwt=eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abc123def456',
-      'db=postgresql://admin:s3cr3tPass@ep-cool.neon.tech/neondb?sslmode=require',
+      `jwt=${fakeJwt}`,
+      `db=${fakePg}`,
     ].join(' | ');
 
     const out = redactSecrets(sample);

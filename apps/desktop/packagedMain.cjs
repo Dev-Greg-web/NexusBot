@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const { startBundledBackend } = require('./backendLauncher.cjs');
 const { createAutoUpdaterController } = require('./autoUpdater.cjs');
 const { createCompanionRuntime } = require('./companionRuntime.cjs');
+const { buildTrayMenuTemplate } = require('./trayMenu.cjs');
 
 let mainWindow = null;
 let tray = null;
@@ -17,6 +18,8 @@ let updaterController = null;
 const appRoot = app.isPackaged ? path.join(process.resourcesPath, 'app') : path.resolve(__dirname, '..', '..');
 const iconPath = path.join(__dirname, 'assets', process.platform === 'win32' ? 'icon.ico' : 'icon.png');
 
+app.disableHardwareAcceleration();
+if (process.platform === 'win32') app.setAppUserModelId('com.nexus.agentdock');
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
 const gotLock = app.requestSingleInstanceLock();
@@ -39,13 +42,21 @@ function createTray() {
   const img = fs.existsSync(iconPath) ? nativeImage.createFromPath(iconPath) : nativeImage.createEmpty();
   tray = new Tray(img);
   tray.setToolTip('NEXUS');
-  tray.setContextMenu(Menu.buildFromTemplate([
-    { label: 'Pokaż / Ukryj Dock', click: () => { companionRuntime?.toggleDock(); } },
-    { label: 'Otwórz NEXUS', click: () => { showMainWindow(); } },
-    { label: 'Sprawdź aktualizacje', click: () => { showMainWindow(); void updaterController?.checkForUpdates(true); } },
-    { type: 'separator' },
-    { label: 'Zakończ', click: () => { isQuitting = true; app.quit(); } },
-  ]));
+  const rebuildMenu = () => {
+    tray.setContextMenu(Menu.buildFromTemplate(buildTrayMenuTemplate({
+      isDockVisible: companionRuntime?.isDockVisible?.() ?? true,
+      onOpenLive: () => companionRuntime?.openLive?.(),
+      onOpenQuickTask: () => companionRuntime?.openQuickTask?.(),
+      onToggleDock: () => {
+        companionRuntime?.toggleDock?.();
+        rebuildMenu();
+      },
+      onOpenNexus: () => showMainWindow(),
+      onCheckUpdates: () => { showMainWindow(); void updaterController?.checkForUpdates(true); },
+      onQuit: () => { isQuitting = true; app.quit(); },
+    })));
+  };
+  rebuildMenu();
   tray.on('double-click', () => { showMainWindow(); });
 }
 
@@ -85,6 +96,21 @@ app.whenReady().then(async () => {
       userDataDir: app.getPath('userData'),
       preferredPort: 8787,
     });
+    updaterController = createAutoUpdaterController({
+      app,
+      ipcMain,
+      getMainWindow: () => mainWindow,
+      stopBackend: () => {
+        companionRuntime?.stop();
+        companionRuntime = null;
+        if (backendHandle) {
+          backendHandle.stop();
+          backendHandle = null;
+        }
+      },
+    });
+    // Register IPC handlers before loading renderer URL so updaterPreload calls never race.
+    updaterController.registerIpc();
     createMainWindow(backendHandle.url);
     companionRuntime = createCompanionRuntime({
       app, BrowserWindow, globalShortcut, ipcMain, Notification, powerMonitor, screen, shell,
@@ -102,20 +128,6 @@ app.whenReady().then(async () => {
     });
     await companionRuntime.start();
     createTray();
-    updaterController = createAutoUpdaterController({
-      app,
-      ipcMain,
-      getMainWindow: () => mainWindow,
-      stopBackend: () => {
-        companionRuntime?.stop();
-        companionRuntime = null;
-        if (backendHandle) {
-          backendHandle.stop();
-          backendHandle = null;
-        }
-      },
-    });
-    updaterController.registerIpc();
     updaterController.start({ delayMs: 5000 });
   } catch (err) {
     dialog.showErrorBox('NEXUS — błąd uruchamiania', err instanceof Error ? err.message : String(err));

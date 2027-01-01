@@ -34,6 +34,8 @@ export {
 };
 
 let killHookBound = false;
+const activeMissionIds = new Set<string>();
+export const isMissionRunning = (missionId: string): boolean => activeMissionIds.has(missionId);
 
 export function bindPersistentMissionKillSwitch(): void {
   if (killHookBound) return;
@@ -272,8 +274,12 @@ export async function runMissionSingleTick(
   const mission = repo.getById(missionId);
   if (!mission) return null;
   if (mission.status === 'completed' || mission.status === 'cancelled') return mission;
-  const res: PersistentTickResult = { checked: 1, executed: 0, completed: 0, awaitingApproval: 0, pausedByKillSwitch: 0 };
-  return executeSingleMission(repo, mission, now, executor, res);
+  if (activeMissionIds.has(missionId)) return mission;
+  activeMissionIds.add(missionId);
+  try {
+    const res: PersistentTickResult = { checked: 1, executed: 0, completed: 0, awaitingApproval: 0, pausedByKillSwitch: 0 };
+    return await executeSingleMission(repo, mission, now, executor, res);
+  } finally { activeMissionIds.delete(missionId); }
 }
 
 export async function tickPersistentMissions(
@@ -283,17 +289,16 @@ export async function tickPersistentMissions(
   bindPersistentMissionKillSwitch();
   const repo = new PersistentMissionRepo(getDatabase());
   if (killSwitch.isStopped()) {
-    const pausedByKillSwitch = repo.pauseAllActive('Emergency Stop');
-    return { checked: 0, executed: 0, completed: 0, awaitingApproval: 0, pausedByKillSwitch };
+    return { checked: 0, executed: 0, completed: 0, awaitingApproval: 0, pausedByKillSwitch: repo.pauseAllActive('Emergency Stop') };
   }
   const due = repo.listDue(now.toISOString());
   const res: PersistentTickResult = { checked: due.length, executed: 0, completed: 0, awaitingApproval: 0, pausedByKillSwitch: 0 };
   for (const mission of due) {
-    if (killSwitch.isStopped()) {
-      res.pausedByKillSwitch += repo.pauseAllActive('Emergency Stop');
-      break;
-    }
-    await executeSingleMission(repo, mission, now, executor, res);
+    if (killSwitch.isStopped()) { res.pausedByKillSwitch += repo.pauseAllActive('Emergency Stop'); break; }
+    if (activeMissionIds.has(mission.id)) continue;
+    activeMissionIds.add(mission.id);
+    try { await executeSingleMission(repo, mission, now, executor, res); }
+    finally { activeMissionIds.delete(mission.id); }
   }
   return res;
 }

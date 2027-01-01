@@ -74,8 +74,8 @@ export async function fetchGeminiModels(apiKey: string): Promise<CatalogModel[]>
       const caps = new Set<string>(methods);
       if (methods.includes('streamGenerateContent')) caps.add('streaming');
       caps.add('tools');
-      if (/gemini-(?:1\.5|2\.0|2\.5|3|4)/i.test(id)) caps.add('vision');
-      if (/gemini-(?:2\.5|3|4)|thinking/i.test(id)) caps.add('reasoning');
+      if (/gemini-(?:1\.5|2\.0|2\.5|3|4|helium)/i.test(id)) caps.add('vision');
+      if (/gemini-(?:2\.5|3|4|helium)|thinking/i.test(id)) caps.add('reasoning');
       return {
         provider: 'gemini' as const,
         id,

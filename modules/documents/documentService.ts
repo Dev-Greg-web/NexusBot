@@ -212,8 +212,23 @@ export async function executeDocumentTool(
           if (getRuntimeConfig().isCloud && resolved.startsWith(os.tmpdir())) {
             try { rmSync(resolved, { force: true }); } catch { /* ignore */ }
           }
-        } catch {
-          // Do not fail doc_create if Media Vault is unavailable (e.g. uninitialized DB in standalone tests)
+        } catch (vaultErr) {
+          if (getRuntimeConfig().isCloud) {
+            if (resolved.startsWith(os.tmpdir())) {
+              try { rmSync(resolved, { force: true }); } catch { /* ignore */ }
+            }
+            const errMsg = vaultErr instanceof Error ? vaultErr.message : String(vaultErr);
+            return {
+              ...base,
+              ok: false,
+              status: 'error',
+              text: '',
+              error: `Cloud Media Vault upload failed: ${errMsg}`,
+              verified: false,
+              durationMs: Date.now() - started,
+            };
+          }
+          // Do not fail local doc_create if Media Vault is unavailable (e.g. uninitialized DB in standalone tests)
         }
       }
       const engineWarnings = Array.isArray(parsed.warnings) ? (parsed.warnings as string[]) : [];

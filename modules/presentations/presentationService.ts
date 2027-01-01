@@ -13,7 +13,6 @@ import {
   parsePythonJsonOutput,
   recordTaskArtifact,
   runPythonEngine,
-  verifyFreshArtifact,
   type PresentationArtifactProof,
 } from './presentationEngineRunner.ts';
 import { normalizePresentationArgs } from './presentationNormalizer.ts';
@@ -29,6 +28,8 @@ import {
 } from './presentationQaRepair.ts';
 import { repairSpecForQualityGate } from './presentationQualityGate.ts';
 import type { PresentationRequirementsContract } from './presentationRequirements.ts';
+import { getRuntimeConfig } from '../../shared/config/runtimeMode.ts';
+import { executePresentationInspect, registerPresentationInVault } from './presentationVaultHelper.ts';
 import { PRESENTATION_TOOLS } from './presentationTools.ts';
 import type { PresentationInspectResult, PresentationSpec } from './presentationTypes.ts';
 
@@ -219,9 +220,19 @@ export async function executePresentationTool(
       const auto = await runPostCreatePipeline({
         filePath: resolvedOutputPath, approvedDirs, toolOpts: opts, requirements, proof, startedAtMs: started,
       });
+      const vaultRes = await registerPresentationInVault(resolvedOutputPath, typeof currentPayload.title === 'string' ? currentPayload.title : undefined);
+      if (!vaultRes.ok && getRuntimeConfig().isCloud) {
+        return {
+          ok: false, status: 'error', toolName, source: 'local_fs', text: '',
+          error: `Cloud Media Vault upload failed for presentation: ${vaultRes.error}`,
+          verified: false, durationMs: Date.now() - started,
+        };
+      }
+      const mediaAssetId = vaultRes.ok ? vaultRes.mediaAssetId : undefined;
       let parsed: Record<string, unknown> = {};
       try { parsed = JSON.parse(run.stdout) as Record<string, unknown>; } catch { parsed = { raw: run.stdout }; }
       parsed.outputPath = resolvedOutputPath;
+      if (mediaAssetId) parsed.mediaAssetId = mediaAssetId;
       const qualityWarnings = [
         ...qualityRepair.repairsApplied.map((r) => `Quality Gate auto-repair: ${r}`),
         ...postQaRepairs.map((r) => `Post-QA auto-repair: ${r}`),
@@ -259,46 +270,7 @@ export async function executePresentationTool(
   }
 
   if (toolName === 'presentation_inspect') {
-    const rawPath = typeof args.filePath === 'string' ? args.filePath.trim() : '';
-    if (!rawPath) {
-      return { ok: false, status: 'error', toolName, source: 'local_fs', text: '', error: 'Missing required parameter "filePath".', verified: false, durationMs: Date.now() - started };
-    }
-    let resolvedFilePath: string;
-    try {
-      resolvedFilePath = validateApprovedPath(rawPath, approvedDirs, opts);
-    } catch (err) {
-      return { ok: false, status: 'blocked', toolName, source: 'local_fs', text: '', error: err instanceof Error ? err.message : 'File path is not allowed.', verified: false, durationMs: Date.now() - started };
-    }
-    const fresh = verifyFreshArtifact(opts.taskId, resolvedFilePath);
-    if (!fresh.ok) return { ok: false, status: 'error', toolName, source: 'local_fs', text: '', error: fresh.error, verified: false, durationMs: Date.now() - started };
-    const run = await runPythonEngine('inspect', ['--file', resolvedFilePath], 30_000);
-    if (!run.ok) {
-      return { ok: false, status: 'error', toolName, source: 'local_fs', text: run.stdout, error: `Presentation inspection failed: ${run.stderr || run.stdout}`, verified: false, durationMs: Date.now() - started };
-    }
-    const parsedInspect = parsePythonJsonOutput<PresentationInspectResult>(run.stdout);
-    if (!parsedInspect.ok) {
-      return { ok: false, status: 'error', toolName, source: 'local_fs', text: run.stdout, error: `Presentation inspection returned invalid JSON: ${parsedInspect.error}`, verified: false, durationMs: Date.now() - started };
-    }
-    const inspected = parsedInspect.value;
-    const ooxmlValid = Boolean(inspected.valid) && inspected.issues.filter((i) => i.severity === 'error').length === 0;
-    const slideCountMatched =
-      requirements?.requestedSlideCount === undefined
-        ? inspected.slideCount > 0
-        : inspected.slideCount === requirements.requestedSlideCount;
-    const criticalOk = ooxmlValid && slideCountMatched;
-    return {
-      ok: criticalOk,
-      status: criticalOk ? 'verified' : 'error',
-      toolName, source: 'local_fs',
-      text: JSON.stringify({ ...inspected, ooxmlValid, slideCountMatched, requestedSlideCount: requirements?.requestedSlideCount }, null, 2),
-      raw: { ...inspected, ooxmlValid, slideCountMatched, requestedSlideCount: requirements?.requestedSlideCount, execution: fresh.proof },
-      error: !ooxmlValid
-        ? `Visual/structural QA found ${inspected.issues.length} issue(s). Fix and rebuild before declaring COMPLETED.`
-        : !slideCountMatched
-          ? `Slide count mismatch: requested exactly ${requirements?.requestedSlideCount} slides, but PPTX contains ${inspected.slideCount}.`
-          : undefined,
-      verified: criticalOk, durationMs: Date.now() - started,
-    };
+    return executePresentationInspect({ toolName, args, approvedDirs, opts, requirements, started });
   }
 
   return { ok: false, status: 'error', toolName, source: 'local_fs', text: '', error: `Unknown presentation tool: ${toolName}`, verified: false, durationMs: Date.now() - started };

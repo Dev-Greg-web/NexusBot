@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { getDatabase } from '../../shared/database/db/connection.ts';
-import { LearningRepository } from './learningRepo.ts';
+import { isQuizAnswerCorrect, LearningRepository } from './learningRepo.ts';
 import { parseFlashcardsFromText, parseQuizFromJson } from './learningImporter.ts';
 import { createAppFromStudyGuide, generateQuizForTopic, generateStudyGuide } from './learningStudyGuideService.ts';
 import { StudyGuideRepository } from './studyGuideRepo.ts';
@@ -178,10 +178,7 @@ export async function handleLearningRoutes(
     const quiz = repo.getQuiz(wrongMatch[1]);
     const attempt = typeof b.attemptId === 'string' ? repo.getAttempt(b.attemptId) : null;
     if (!quiz || !attempt) { sendJson(res, 404, { error: 'Quiz or attempt not found.' }); return true; }
-    const wrong = quiz.questions.filter((q) => {
-      const ans = attempt.answers[q.id];
-      return String(ans ?? '').trim().toLowerCase() !== String(q.correctAnswer ?? '').trim().toLowerCase();
-    });
+    const wrong = quiz.questions.filter((q) => !isQuizAnswerCorrect(q, attempt.answers[q.id]));
     const deck = typeof b.deckId === 'string' && repo.getDeck(b.deckId)
       ? repo.getDeck(b.deckId)!
       : repo.createDeck({ title: `Powtórka: ${quiz.title}`, description: 'Fiszki z błędnych odpowiedzi w quizie.' });

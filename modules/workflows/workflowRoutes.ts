@@ -15,6 +15,7 @@ import { buildPreviewNode, handleGraphOperation, normalizeCanvasNodeToWorkflowNo
 import { listRevisions, restoreRevision } from './workflowRevisions.ts';
 import { WorkflowRepository } from './workflowRepo.ts';
 import { runWorkflowTemplate } from './workflowRunner.ts';
+import type { WorkflowConnection, WorkflowNode } from '../../shared/contracts/workflowTypes.ts';
 import type { WorkflowStepInput } from './workflowTypes.ts';
 
 type SendJson = (res: ServerResponse, status: number, payload: unknown) => void;
@@ -75,9 +76,7 @@ export async function handleWorkflowRoutes(
   }
 
   if (method === 'GET' && pathname === '/api/workflows') {
-    const graphWorkflows = manager.listWorkflows();
-    const templates = repo.list();
-    sendJson(res, 200, { workflows: graphWorkflows.length > 0 ? graphWorkflows : templates, templates });
+    sendJson(res, 200, { workflows: [...manager.listWorkflows(), ...repo.list()], templates: repo.list() });
     return true;
   }
 
@@ -100,7 +99,7 @@ export async function handleWorkflowRoutes(
     const name = String(b.name ?? 'Scheduled Workflow').trim();
     const workflowId = typeof b.workflowId === 'string' ? b.workflowId.trim() : '';
     const requestedAgentId = typeof b.agentId === 'string' ? b.agentId.trim() : '';
-    const targetAgentId = requestedAgentId || new SqliteAgentRepository(db).list()[0]?.id || 'bot-orchestrator';
+    const targetAgentId = requestedAgentId || new SqliteAgentRepository(db).list()[0]?.id || 'nexus-orchestrator';
     const proactiveRepo = new SqliteProactiveRepository(db);
     const trigger = proactiveRepo.createTrigger({
       id: `trg-wf-${randomUUID().slice(0, 8)}`,
@@ -285,15 +284,18 @@ export async function handleWorkflowRoutes(
         steps: Array.isArray(b.steps) ? (b.steps as WorkflowStepInput[]) : undefined,
         graph: b.graph !== undefined ? (b.graph && typeof b.graph === 'object' ? (b.graph as { nodes: unknown[]; edges: unknown[] }) : null) : undefined,
         enabled: typeof b.enabled === 'boolean' ? b.enabled : undefined,
+      }) ?? manager.updateWorkflow(id, {
+        name: typeof b.name === 'string' ? b.name : undefined,
+        description: typeof b.description === 'string' ? b.description : undefined,
+        nodes: Array.isArray(b.nodes) ? (b.nodes as WorkflowNode[]) : undefined,
+        connections: Array.isArray(b.connections) ? (b.connections as WorkflowConnection[]) : undefined,
+        enabled: typeof b.enabled === 'boolean' ? b.enabled : undefined,
       });
       if (!updated) { sendJson(res, 404, { error: 'Workflow not found.' }); return true; }
       sendJson(res, 200, { workflow: updated });
       return true;
     }
-    if (method === 'DELETE') {
-      sendJson(res, 200, { ok: repo.delete(id) });
-      return true;
-    }
+    if (method === 'DELETE') { sendJson(res, 200, { ok: repo.delete(id) || manager.deleteWorkflow(id) }); return true; }
   }
 
   return false;

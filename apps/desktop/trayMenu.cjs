@@ -7,12 +7,13 @@ function buildTrayMenuTemplate(opts = {}) {
     onOpenQuickTask,
     onToggleDock,
     onOpenNexus,
+    onCheckUpdates,
     onQuit,
   } = opts;
 
   const safeCall = (fn) => (typeof fn === 'function' ? () => fn() : () => {});
 
-  return [
+  const items = [
     {
       label: 'NEXUS LIVE',
       sublabel: 'Głos, ekran i asystent na żywo',
@@ -32,12 +33,21 @@ function buildTrayMenuTemplate(opts = {}) {
       label: 'Otwórz NEXUS',
       click: safeCall(onOpenNexus),
     },
+  ];
+  if (typeof onCheckUpdates === 'function') {
+    items.push({
+      label: 'Sprawdź aktualizacje',
+      click: safeCall(onCheckUpdates),
+    });
+  }
+  items.push(
     { type: 'separator' },
     {
       label: 'Zakończ',
       click: safeCall(onQuit),
     },
-  ];
+  );
+  return items;
 }
 
 module.exports = { buildTrayMenuTemplate };

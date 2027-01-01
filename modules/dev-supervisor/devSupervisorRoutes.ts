@@ -28,7 +28,7 @@ export async function handleDevSupervisorRoutes(
       { repoDir, taskPrompt, branchSlug, cli: b.cli === 'codex' ? 'codex' : 'agy' },
       { approvedDirs: settings.approvedDirs, allowAllUserDirs: settings.allowAllUserDirs },
     );
-    sendJson(res, result.ok ? 200 : 400, result);
+    sendJson(res, 501, { ...result, status: 'not_implemented' });
   } catch (err) {
     sendJson(res, 403, { ok: false, error: err instanceof Error ? err.message : 'Path rejected.' });
   }

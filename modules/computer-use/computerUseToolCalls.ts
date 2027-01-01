@@ -262,9 +262,12 @@ export class ComputerToolTagStreamFilter {
       const keep = this.suffixLength(low, STREAM_HIDE_TAGS.map((tag) => `<${tag}`));
       visible += keep ? input.slice(0, -keep) : input;
       if (keep) this.pending = input.slice(-keep);
-      return sanitizeLeakedToolOutput(visible) ? visible.replace(/\\?<\/?(?:doc_create|doc_read|doc_edit)\s*>/gi, '') : '';
+      if (!visible) return '';
+      if (!/\S/.test(visible)) return visible;
+      const stripped = visible.replace(/\\?<\/?(?:doc_create|doc_read|doc_edit|computer_tool|computertool|presentation_create|presentation_inspect|fs_write_file|fs_read_file)\s*>/gi, '');
+      return sanitizeLeakedToolOutput(stripped) ? stripped : '';
     }
-    return visible.replace(/\\?<\/?(?:doc_create|doc_read|doc_edit)\s*>/gi, '');
+    return visible.replace(/\\?<\/?(?:doc_create|doc_read|doc_edit|computer_tool|computertool|presentation_create|presentation_inspect|fs_write_file|fs_read_file)\s*>/gi, '');
   }
 
   finish(): { text: string; incompleteTag: boolean } {

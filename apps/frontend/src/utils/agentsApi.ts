@@ -84,6 +84,18 @@ export async function clearAgentMessagesApi(botId: string, chatKey?: string): Pr
   await parseJson(res);
 }
 
+export async function updateAgentMessageApi(botId: string, messageId: string, content: string): Promise<void> {
+  const res = await apiFetch(
+    `/api/agents/${encodeURIComponent(botId)}/messages/${encodeURIComponent(messageId)}`,
+    {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content }),
+    },
+  );
+  await parseJson(res);
+}
+
 export async function deleteAgentMessageApi(botId: string, messageId: string): Promise<void> {
   const res = await apiFetch(
     `/api/agents/${encodeURIComponent(botId)}/messages/${encodeURIComponent(messageId)}`,

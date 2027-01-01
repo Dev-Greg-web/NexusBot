@@ -63,7 +63,7 @@ export function estimateMessagesTokens(messages: CompactionMessage[]): number {
 export function resolveContextWindow(modelId?: string | null, hardTokenLimit?: number | null): number {
   const raw = String(modelId ?? '').toLowerCase();
   let windowSize = 32_000;
-  if (raw.includes('groq') || raw.includes('gpt-oss-120b') || raw.includes('llama-3.1-8b')) {
+  if (raw.includes('groq') || raw.includes('gpt-oss-120b') || raw.includes('gpt-oss-20b') || raw.includes('llama-3.1-8b')) {
     windowSize = 6_500;
   } else if (raw.includes('ollama') || raw.includes('qwen3:4b')) {
     windowSize = 8_192;

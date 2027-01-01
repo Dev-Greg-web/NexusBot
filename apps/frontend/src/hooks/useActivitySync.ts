@@ -24,10 +24,14 @@ function extractWorkingIds(agents: SnapshotAgent[]): string[] {
   return ids;
 }
 
-export function useActivitySync(): string[] {
+export function useActivitySync(enabled = true): string[] {
   const [remoteWorkingBotIds, setRemoteWorkingBotIds] = useState<string[]>([]);
 
   useEffect(() => {
+    if (!enabled) {
+      setRemoteWorkingBotIds([]);
+      return;
+    }
     let active = true;
     const syncSnapshot = async () => {
       try {
@@ -64,7 +68,7 @@ export function useActivitySync(): string[] {
       window.clearInterval(sweep);
       unsubscribe();
     };
-  }, []);
+  }, [enabled]);
 
   return remoteWorkingBotIds;
 }

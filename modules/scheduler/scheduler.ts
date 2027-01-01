@@ -9,6 +9,7 @@ const DEFAULT_TICK_MS = 15_000;
 
 let timer: ReturnType<typeof setInterval> | null = null;
 let ticking = false;
+let persistentTickInFlight = false;
 let stopped = true;
 
 export interface ScheduleTickResult {
@@ -74,9 +75,16 @@ export function tickScheduler(now: Date = new Date()): ScheduleTickResult {
     }
   }
 
-  void tickPersistentMissions(now).catch((err) => {
-    console.error('[nexus-scheduler] Persistent missions tick error:', err instanceof Error ? err.message : String(err));
-  });
+  if (!persistentTickInFlight) {
+    persistentTickInFlight = true;
+    void tickPersistentMissions(now)
+      .catch((err) => {
+        console.error('[nexus-scheduler] Persistent missions tick error:', err instanceof Error ? err.message : String(err));
+      })
+      .finally(() => {
+        persistentTickInFlight = false;
+      });
+  }
 
   return { checked: due.length, fired, errors };
 }

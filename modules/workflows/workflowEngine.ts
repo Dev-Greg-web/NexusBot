@@ -10,6 +10,7 @@ import {
 } from './workflowExpressionResolver.ts';
 import { evaluateComparison, executeAutomationNode, isAutomationNodeType } from './workflowAutomationNodes.ts';
 import { callResolvedMcpTool, resolveNotebookLmTool } from './workflowMcpHelper.ts';
+import { createApprovalRequest } from '../approvals/approvalInboxService.ts';
 import { executeAgentOrLlmNode } from './workflowAgentNode.ts';
 import {
   executeDocumentWorkflowNode,
@@ -22,6 +23,7 @@ export interface StepExecutionContext {
   node: WorkflowNode;
   inputs: Record<string, unknown>;
   workflowId: string;
+  runId?: string;
   db: DatabaseSync;
   signal?: AbortSignal;
   nodes?: Record<string, WorkflowNodeOutputEntry>;
@@ -99,6 +101,26 @@ export async function executeWorkflowStep(ctx: StepExecutionContext): Promise<St
   }
 
   if (nodeType === 'approval') {
+    if (!ctx.approved) {
+      const approval = createApprovalRequest(db, {
+        kind: 'workflow_approval',
+        title: node.title || `Zatwierdzenie kroku workflow (${node.id})`,
+        summary: `Workflow "${ctx.workflowId}" oczekuje na zatwierdzenie węzła "${node.title || node.id}".`,
+        payload: {
+          workflowId: ctx.workflowId,
+          runId: ctx.runId ?? null,
+          nodeId: node.id,
+          input: inputs.input ?? exprCtx.input,
+        },
+        sourceId: ctx.runId ?? ctx.workflowId,
+      });
+      return {
+        ok: false,
+        status: 'waiting_approval',
+        output: { approvalId: approval.id, input: inputs.input ?? exprCtx.input },
+        error: 'Oczekuje na zatwierdzenie w Approval Inbox.',
+      };
+    }
     return { ok: true, output: inputs.input ?? exprCtx.input, costEstimate: 0 };
   }
 

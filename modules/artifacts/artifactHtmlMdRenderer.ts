@@ -25,7 +25,32 @@ function buildWatermarkStyle(wm: WatermarkConfig, color: string): string {
   return `position:fixed;pointer-events:none;z-index:50;color:${color};opacity:${wm.opacity};font-weight:800;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap;${posMap[wm.position] ?? posMap.diagonal_center}`;
 }
 
+function renderSectionsHtml(sections: ArtifactSpec['sections'], accent: string, border: string): string {
+  if (!Array.isArray(sections) || sections.length === 0) return '';
+  const parts: string[] = [];
+  for (const sec of sections) {
+    if (!sec || typeof sec !== 'object') continue;
+    const type = String(sec.type ?? '');
+    const heading = typeof (sec.heading ?? sec.title) === 'string' ? String(sec.heading ?? sec.title).trim() : '';
+    const text = typeof (sec.text ?? sec.body ?? sec.content) === 'string' ? String(sec.text ?? sec.body ?? sec.content).trim() : '';
+    const items = Array.isArray(sec.items) ? sec.items : Array.isArray(sec.bullets) ? sec.bullets : [];
+    if (type === 'heading' && (text || heading)) parts.push(`<h2 class="sec-h">${escHtml(text || heading)}</h2>`);
+    else if (type === 'callout' && (text || heading)) parts.push(`<aside class="callout" style="border-left:4px solid ${escHtml(accent)};padding:10px 14px;background:#fff;border-radius:8px;margin:12px 0;border:1px solid ${escHtml(border)}"><strong>${escHtml(heading || 'Wniosek')}</strong>${text ? `<p>${escHtml(text)}</p>` : ''}</aside>`);
+    else {
+      if (heading) parts.push(`<h3 class="sec-h">${escHtml(heading)}</h3>`);
+      if (text) parts.push(`<p>${escHtml(text)}</p>`);
+      if (items.length > 0) parts.push(`<ul>${items.map((it) => `<li>${escHtml(it)}</li>`).join('')}</ul>`);
+    }
+  }
+  return parts.length > 0 ? `<section class="panel">${parts.join('')}</section>` : '';
+}
+
 export function renderArtifactHtml(spec: ArtifactSpec, layout: ArtifactLayoutChoice): string {
+  const interactive = spec.interactiveHtml?.trim();
+  if (interactive) {
+    if (/^\s*(?:<!doctype\s+html|<html[\s>])/i.test(interactive)) return interactive;
+    return `<!DOCTYPE html><html lang="${escHtml(spec.language || 'pl')}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escHtml(spec.title)}</title></head><body>${interactive}</body></html>`;
+  }
   const { theme } = layout;
   const includeSources = spec.includeSources !== false;
   const wm = spec.watermark?.enabled && spec.watermark.text.trim() ? spec.watermark : null;
@@ -50,6 +75,7 @@ export function renderArtifactHtml(spec: ArtifactSpec, layout: ArtifactLayoutCho
     ? `<section class="sources"><h2>Źródła</h2><ul>${spec.sources!.map((s, i) => `<li><strong>[${escHtml(s.id ?? i + 1)}]</strong> ${escHtml(s.title)}${s.url ? ` — <a href="${escHtml(s.url)}">${escHtml(s.url)}</a>` : ''}</li>`).join('')}</ul></section>`
     : '';
 
+  const sectionsHtml = renderSectionsHtml(spec.sections, theme.accent, theme.border);
   const wmHtml = wm ? `<div style="${buildWatermarkStyle(wm, theme.primary)}">${escHtml(wm.text)}</div>` : '';
   const footerHtml = includeFooter ? `<footer><span>${escHtml(footerText)}</span><span>${escHtml(theme.name)}</span></footer>` : '';
 
@@ -74,7 +100,7 @@ export function renderArtifactHtml(spec: ArtifactSpec, layout: ArtifactLayoutCho
   @media print{body{background:#fff}.wrap{margin:0;max-width:none}}
 </style></head><body>${wmHtml}<div class="wrap">
 <header><span class="badge">${escHtml(spec.badge || 'NEXUS ARTIFACT')}</span><h1>${escHtml(spec.title)}</h1>${spec.subtitle ? `<p>${escHtml(spec.subtitle)}</p>` : ''}${kpisHtml ? `<div class="kpis">${kpisHtml}</div>` : ''}</header>
-${cardsHtml ? `<div class="grid">${cardsHtml}</div>` : ''}${tablesHtml}${sourcesHtml}${footerHtml}
+${sectionsHtml}${cardsHtml ? `<div class="grid">${cardsHtml}</div>` : ''}${tablesHtml}${sourcesHtml}${footerHtml}
 </div></body></html>`;
 }
 
@@ -95,6 +121,19 @@ export function renderArtifactMarkdown(spec: ArtifactSpec, layout: ArtifactLayou
   if ((spec.kpis ?? []).length > 0) {
     lines.push('', '## Kluczowe wskaźniki (KPI)', '', '| Wskaźnik | Wartość | Zmiana |', '| --- | --- | --- |');
     for (const k of spec.kpis!) lines.push(`| ${k.label} | **${k.value}** | ${k.delta ?? '—'} |`);
+  }
+  for (const sec of spec.sections ?? []) {
+    if (!sec || typeof sec !== 'object') continue;
+    const type = String(sec.type ?? '');
+    const heading = typeof (sec.heading ?? sec.title) === 'string' ? String(sec.heading ?? sec.title).trim() : '';
+    const text = typeof (sec.text ?? sec.body ?? sec.content) === 'string' ? String(sec.text ?? sec.body ?? sec.content).trim() : '';
+    const items = Array.isArray(sec.items) ? sec.items : Array.isArray(sec.bullets) ? sec.bullets : [];
+    if (type === 'heading' && (text || heading)) lines.push('', `## ${text || heading}`);
+    else {
+      if (heading) lines.push('', `### ${heading}`);
+      if (text) lines.push('', text);
+      if (items.length > 0) lines.push('', ...items.map((it) => `- ${String(it)}`));
+    }
   }
   for (const c of spec.cards ?? []) {
     lines.push('', `### ${c.title}`, '', c.description);

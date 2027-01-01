@@ -65,23 +65,15 @@
     return out;
   }
 
-  function cleanJsonCandidate(raw: string): string {
+  export function cleanJsonCandidate(raw: string): string {
     let s = raw.trim();
     const argsBlock = s.match(/^<args\s*>([\s\S]*?)<\/args\s*>$/i);
     if (argsBlock) s = argsBlock[1].trim();
-    // Strip optional markdown code fences (```json ... ``` or ``` ... ```)
     s = s.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
-    // Trim any stray text before first '{' and after last '}'
     const firstBrace = s.indexOf('{');
     const lastBrace = s.lastIndexOf('}');
-    if (firstBrace >= 0 && lastBrace > firstBrace) {
-      s = s.slice(firstBrace, lastBrace + 1);
-    }
-    // Replace typographic quotes („ ” “) which break JSON string literals
-    s = s.replace(/[\u201E\u201D\u201C]/g, "'");
-    // Escape raw control characters (\r, \n, \t) inside JSON string values
+    if (firstBrace >= 0 && lastBrace > firstBrace) s = s.slice(firstBrace, lastBrace + 1);
     s = escapeControlCharsInStrings(s);
-    // Strip trailing commas before } or ]
     s = s.replace(/,\s*([}\]])/g, '$1');
     return s;
   }

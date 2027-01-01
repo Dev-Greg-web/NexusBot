@@ -68,6 +68,10 @@ export function countArtifactContentChars(spec: ArtifactSpec): { chars: number; 
   if (Array.isArray(spec.roadmap)) {
     spec.roadmap.forEach((r) => { blockCount += 1; add(r.step); add(r.detail); });
   }
+  if (typeof spec.interactiveHtml === 'string' && spec.interactiveHtml.trim()) {
+    blockCount += 1;
+    add(spec.interactiveHtml);
+  }
   return { chars, blockCount };
 }
 
@@ -257,6 +261,9 @@ export async function generateArtifactContentWithAi(
     charts: Array.isArray(parsed.charts) ? (parsed.charts as ArtifactSpec['charts']) : baseSpec.charts,
     roadmap: Array.isArray(parsed.roadmap) ? (parsed.roadmap as ArtifactSpec['roadmap']) : baseSpec.roadmap,
     sources: baseSpec.includeSources === false ? [] : rawSources,
+    interactiveHtml: typeof parsed.interactiveHtml === 'string' && parsed.interactiveHtml.trim()
+      ? parsed.interactiveHtml.trim()
+      : baseSpec.interactiveHtml,
   };
 
   const check = validateArtifactSpecContent(merged);

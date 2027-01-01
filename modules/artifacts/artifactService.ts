@@ -1,21 +1,17 @@
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { resolvePythonBin } from '../../shared/utils/pythonBin.ts';
 import { getRuntimeConfig } from '../../shared/config/runtimeMode.ts';
-import { isCloudPostgresActive } from '../../shared/database/cloud/cloudDatabase.ts';
-import { PgMediaVaultRepository } from '../../shared/database/cloud/pgMediaUsageRepos.ts';
-import { getDatabase } from '../../shared/database/db/connection.ts';
 import { killSwitch } from '../../shared/security/killSwitch.ts';
 import { validateApprovedPath } from '../computer-use/localFileService.ts';
 import { runProcessAsync } from '../../shared/runtime/asyncExec.ts';
 import { parsePythonJsonOutput } from '../presentations/presentationEngineRunner.ts';
 import { executePresentationTool } from '../presentations/presentationService.ts';
-import { createDefaultStorageAdapter, getMediaSubdir, sanitizeFilename } from '../media/vault/mediaStorageAdapter.ts';
-import { MediaVaultRepository } from '../media/vault/mediaVaultRepo.ts';
-import type { MediaKind } from '../media/vault/mediaVaultTypes.ts';
 import { renderArtifactHtml, renderArtifactMarkdown } from './artifactHtmlMdRenderer.ts';
 import { buildArtifactPptxArgs } from './artifactPptxSpec.ts';
+import { verifyInteractiveHtml } from './htmlQualityGate.ts';
+import { registerArtifactInVault as registerInVault, verifyGeneratedPdf } from './artifactVaultHelper.ts';
 import { validateArtifactSpecContent, type ArtifactPhase } from './artifactContentGenerator.ts';
 import {
   buildAutoFooterText,
@@ -44,15 +40,6 @@ export interface ArtifactGenerateResult {
   error?: string;
 }
 
-const MIME_MAP: Record<ArtifactFormat, string> = {
-  pdf: 'application/pdf',
-  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-  html: 'text/html; charset=utf-8',
-  md: 'text/markdown; charset=utf-8',
-};
-
 function defaultOutputPath(spec: ArtifactSpec, baseDir: string): string {
   const safeSlug = (spec.title || spec.topic || 'artifact')
     .toLowerCase()
@@ -60,57 +47,6 @@ function defaultOutputPath(spec: ArtifactSpec, baseDir: string): string {
     .replace(/^_+|_+$/g, '')
     .slice(0, 48) || 'artifact';
   return path.join(baseDir, `${safeSlug}_${Date.now()}.${spec.format}`);
-}
-
-async function registerInVault(filePath: string, format: ArtifactFormat, title: string): Promise<string | undefined> {
-  try {
-    const storage = createDefaultStorageAdapter();
-    const kind: MediaKind = format === 'pptx' ? 'presentation' : 'document';
-    const safeName = sanitizeFilename(path.basename(filePath));
-    const relPath = path.posix.join(getMediaSubdir(kind), `${Date.now()}_${safeName}`);
-    const bytes = readFileSync(filePath);
-    await storage.put(relPath, bytes, MIME_MAP[format]);
-    const payload = {
-      kind, filename: safeName, mimeType: MIME_MAP[format], sizeBytes: bytes.byteLength,
-      relativePath: relPath, storageProvider: storage.provider, prompt: title,
-    };
-    const asset = isCloudPostgresActive()
-      ? await new PgMediaVaultRepository().create(payload)
-      : new MediaVaultRepository(getDatabase()).create(payload);
-    return asset.id;
-  } catch {
-    return undefined;
-  }
-}
-
-async function verifyGeneratedPdf(filePath: string, scriptPath: string): Promise<{ ok: boolean; pageCount: number; textLen: number; error?: string }> {
-  const proc = await runProcessAsync(
-    resolvePythonBin(),
-    [
-      '-c',
-      `import json, sys; from pypdf import PdfReader; r=PdfReader(sys.argv[1]); pages=[(p.extract_text() or '').strip() for p in r.pages]; print(json.dumps({'pageCount':len(pages),'textLen':sum(len(p) for p in pages)}))`,
-      filePath,
-    ],
-    { timeoutMs: 20_000, maxOutputBytes: 1024 * 1024, extraEnv: { PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' } },
-  );
-  if (!proc.ok) {
-    void scriptPath;
-    return { ok: false, pageCount: 0, textLen: 0, error: 'Nie udało się zweryfikować pliku PDF (pypdf).' };
-  }
-  const parsed = parsePythonJsonOutput<{ pageCount: number; textLen: number }>(proc.stdout);
-  if (!parsed.ok || !parsed.value) {
-    return { ok: false, pageCount: 0, textLen: 0, error: 'Nie udało się odczytać metadanych PDF.' };
-  }
-  const { pageCount, textLen } = parsed.value;
-  if (pageCount < 1 || textLen < 120) {
-    return {
-      ok: false,
-      pageCount,
-      textLen,
-      error: `Wygenerowany PDF okazał się pusty lub niekompletny (strony: ${pageCount}, znaków tekstu: ${textLen}).`,
-    };
-  }
-  return { ok: true, pageCount, textLen };
 }
 
 export async function generateArtifact(
@@ -182,12 +118,23 @@ export async function generateArtifact(
 
     if (format === 'html' || format === 'md') {
       const content = format === 'html' ? renderArtifactHtml(enriched, layout) : renderArtifactMarkdown(enriched, layout);
+      if (format === 'html' && enriched.interactiveHtml?.trim()) {
+        const qa = verifyInteractiveHtml(content, enriched.topic || title);
+        if (!qa.ok) {
+          return { ok: false, error: `HTML quality gate failed: ${qa.errors.join(' ')}`, ...baseMeta };
+        }
+      }
       writeFileSync(outPath, content, 'utf8');
       const bytes = statSync(outPath).size;
-      const mediaAssetId = await registerInVault(outPath, format, title);
+      const vaultRes = await registerInVault(outPath, format, title);
+      cleanupCloudTemp();
+      if (!vaultRes.ok && isCloud) {
+        return { ok: false, error: `Nie udało się zapisać artefaktu w Media Vault: ${vaultRes.error}`, ...baseMeta };
+      }
       opts.onPhase?.('done', 'Gotowe');
       return {
-        ok: bytes > 0, path: outPath, bytes, chars: contentCheck.chars, mediaAssetId, engine: 'native',
+        ok: bytes > 0, path: outPath, bytes, chars: contentCheck.chars,
+        mediaAssetId: vaultRes.ok ? vaultRes.mediaAssetId : undefined, engine: 'native',
         aiModel: opts.aiModel, sourcesCount: opts.sourcesCount, ...baseMeta,
       };
     }
@@ -212,8 +159,18 @@ export async function generateArtifact(
         return { ok: false, error: presRes.error ?? 'PPTX generation failed.', ...baseMeta };
       }
       const bytes = existsSync(outPath) ? statSync(outPath).size : 0;
-      const mediaAssetId = await registerInVault(outPath, 'pptx', title);
-      return { ok: bytes > 0, path: outPath, bytes, mediaAssetId, engine: 'presentation_create', ...baseMeta };
+      const existingAssetId = typeof (presRes.raw as { mediaAssetId?: unknown } | undefined)?.mediaAssetId === 'string'
+        ? (presRes.raw as { mediaAssetId: string }).mediaAssetId
+        : undefined;
+      const vaultRes = existingAssetId ? { ok: true as const, mediaAssetId: existingAssetId } : await registerInVault(outPath, 'pptx', title);
+      cleanupCloudTemp();
+      if (!vaultRes.ok && isCloud) {
+        return { ok: false, error: `Nie udało się zapisać prezentacji w Media Vault: ${vaultRes.error}`, ...baseMeta };
+      }
+      return {
+        ok: bytes > 0, path: outPath, bytes,
+        mediaAssetId: vaultRes.ok ? vaultRes.mediaAssetId : undefined, engine: 'presentation_create', ...baseMeta,
+      };
     }
 
     // PDF (Playwright), DOCX, XLSX via scripts/document_engine.py
@@ -248,7 +205,7 @@ export async function generateArtifact(
       let pageCount: number | undefined;
       let textLen: number | undefined;
       if (format === 'pdf' && bytes > 0) {
-        const pdfCheck = await verifyGeneratedPdf(outPath, scriptPath);
+        const pdfCheck = await verifyGeneratedPdf(outPath);
         pageCount = pdfCheck.pageCount;
         textLen = pdfCheck.textLen;
         if (!pdfCheck.ok) {
@@ -256,7 +213,11 @@ export async function generateArtifact(
           return { ok: false, error: pdfCheck.error, pageCount, chars: textLen, ...baseMeta };
         }
       }
-      const mediaAssetId = bytes > 0 ? await registerInVault(outPath, format, title) : undefined;
+      const vaultRes = bytes > 0 ? await registerInVault(outPath, format, title) : null;
+      if (vaultRes && !vaultRes.ok && isCloud) {
+        return { ok: false, error: `Nie udało się zapisać artefaktu w Media Vault: ${vaultRes.error}`, ...baseMeta };
+      }
+      const mediaAssetId = vaultRes?.ok ? vaultRes.mediaAssetId : undefined;
       opts.onPhase?.('done', 'Plik zweryfikowany i zapisany.');
       return {
         ok: bytes > 0,

@@ -211,7 +211,7 @@ export async function runWorkflowDagWaves(opts: {
           nodeId: node.id,
           title: node.title,
         });
-      const res = await executeWorkflowStep({ node, inputs, workflowId, db, signal, nodes: { ...nodeOutputs }, variables, approved });
+      const res = await executeWorkflowStep({ node, inputs, workflowId, runId, db, signal, nodes: { ...nodeOutputs }, variables, approved });
         const durationMs = Date.now() - started;
         const previewRaw = typeof res.output === 'string' ? res.output : res.output != null ? JSON.stringify(res.output) : '';
         if (res.ok) emitTransientEvent({ type: 'workflow.node.completed', workflowId, runId, nodeId: node.id, title: node.title, durationMs, outputPreview: previewRaw.slice(0, 160) });

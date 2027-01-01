@@ -257,12 +257,17 @@ export async function executeAgentOrLlmNode(opts: {
     const query = String(pendingTool.args.query ?? pendingTool.args.q ?? userPrompt).trim();
     if (query) {
       const searchRes = await searchWeb(query).catch(() => null);
-      const summary = searchRes && 'results' in searchRes && Array.isArray((searchRes as { results?: unknown[] }).results)
-        ? (searchRes as { results: Array<{ title?: string; url?: string; snippet?: string }> }).results
+      const items = Array.isArray(searchRes)
+        ? searchRes
+        : (searchRes && typeof searchRes === 'object' && 'results' in searchRes && Array.isArray((searchRes as { results?: unknown[] }).results))
+          ? ((searchRes as { results: Array<{ title?: string; url?: string; snippet?: string; content?: string }> }).results)
+          : [];
+      const summary = items.length > 0
+        ? items
             .slice(0, 6)
-            .map((r, i) => `${i + 1}. ${r.title ?? ''} (${r.url ?? ''}): ${r.snippet ?? ''}`)
+            .map((r, i) => `${i + 1}. ${r.title ?? ''} (${r.url ?? ''}): ${(r.snippet || r.content || '').slice(0, 220)}`)
             .join('\n')
-        : JSON.stringify(searchRes ?? 'Brak wyników wyszukiwania.');
+        : 'Brak wyników wyszukiwania.';
       const followUp = await runStreamOnce(
         `${userPrompt}\n\nWyniki wyszukiwania dla zapytania "${query}":\n${summary}\n\nNa podstawie powyższych wyników napisz kompletny, czytelny raport po polsku (bez zwracania surowego JSON wywołania narzędzia).`,
       );

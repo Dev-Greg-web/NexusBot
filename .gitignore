@@ -6,6 +6,7 @@ release/
 .env.*
 !.env.example
 .env.local
+.env.*.local
 .nexus-secrets.enc.json
 .nexus-master.key
 .nexus-router-settings.json

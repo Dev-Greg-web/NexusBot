@@ -110,6 +110,20 @@ export async function handleDurableRoutes(
   }
 
   const singleMessageMatch = path.match(/^\/api\/agents\/([^/]+)\/messages\/([^/]+)$/);
+  if (singleMessageMatch && method === 'PUT') {
+    const agentId = decodeURIComponent(singleMessageMatch[1]);
+    const messageId = decodeURIComponent(singleMessageMatch[2]);
+    if (!(await getAgent(agentId))) { sendJson(res, 404, { error: 'Agent not found.' }); return true; }
+    const body = await readJsonBody(req);
+    const content = typeof body.content === 'string' ? body.content : '';
+    if (!content.trim()) { sendJson(res, 400, { error: 'Message content is required.' }); return true; }
+    const updated = pgMessages
+      ? await pgMessages.updateContentById(agentId, messageId, content)
+      : messageRepo!.updateById(messageId, { content });
+    if (!updated) { sendJson(res, 404, { error: 'Message not found.' }); return true; }
+    sendJson(res, 200, { ok: true, message: updated });
+    return true;
+  }
   if (singleMessageMatch && method === 'DELETE') {
     const agentId = decodeURIComponent(singleMessageMatch[1]);
     const messageId = decodeURIComponent(singleMessageMatch[2]);

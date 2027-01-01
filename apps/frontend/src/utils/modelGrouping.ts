@@ -109,7 +109,12 @@ export function resolveTargetModelId(group: GroupedModel, effort: EffortLevel | 
 function geminiRank(model: SelectableModel): number {
   const id = model.id.toLowerCase();
   let score = 0;
-  if (id.includes('2.5')) score += 500;
+  if (id.includes('gemini-helium')) score += 1000;
+  else if (id.includes('gemini-4-neon')) score += 950;
+  else if (id.includes('gemini-4-hydrogen')) score += 930;
+  else if (id.includes('gemini-4-carbon')) score += 910;
+  else if (id.includes('gemini-4')) score += 900;
+  else if (id.includes('2.5')) score += 500;
   else if (id.includes('2.0')) score += 400;
   else if (id.includes('1.5')) score += 300;
   else if (id.includes('3')) score += 600;

@@ -230,6 +230,14 @@ export class PgMessageRepository {
     return rowToMessage(res.rows[0]);
   }
 
+  async updateContentById(agentId: string, messageId: string, content: string): Promise<StoredChatMessage | null> {
+    const res = await queryWithRetry(
+      'UPDATE chat_messages SET content = $1 WHERE agent_id = $2 AND id = $3 RETURNING *',
+      [content, agentId, messageId],
+    );
+    return res.rows[0] ? rowToMessage(res.rows[0]) : null;
+  }
+
   async deleteById(agentId: string, messageId: string): Promise<boolean> {
     const res = await queryWithRetry('DELETE FROM chat_messages WHERE agent_id = $1 AND id = $2', [agentId, messageId]);
     return (res.rowCount ?? 0) > 0;

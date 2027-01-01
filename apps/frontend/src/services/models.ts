@@ -54,15 +54,15 @@ export const PROVIDER_ID_TO_KEY: Record<ProviderId, ModelProviderKey> = {
 };
 
 export const FALLBACK_MODELS: SelectableModel[] = [
-  // Google Gemini (active lineup Dec 2026 when API key is not yet configured)
-  { id: 'gemini-3.8-flash', name: 'Gemini 3.8 Flash', provider: 'google-gemini', providerId: 'gemini', badge: 'Fast', context: '1M', isFallback: true },
-  { id: 'gemini-3.5-flash-lite', name: 'Gemini 3.5 Flash-Lite', provider: 'google-gemini', providerId: 'gemini', badge: 'Fast', context: '1M', isFallback: true },
+  // Google Gemini (active lineup when API key is not yet configured)
+  { id: 'gemini-helium', name: 'Gemini Helium', provider: 'google-gemini', providerId: 'gemini', badge: 'Fast', context: '1M', isFallback: true },
   { id: 'gemini-4-hydrogen', name: 'Gemini 4 Hydrogen', provider: 'google-gemini', providerId: 'gemini', badge: 'Fast', context: '1M', isFallback: true },
+  { id: 'gemini-4-neon', name: 'Gemini 4 Neon', provider: 'google-gemini', providerId: 'gemini', badge: 'Pro', context: '1M', isFallback: true },
+  { id: 'gemini-4-carbon', name: 'Gemini 4 Carbon', provider: 'google-gemini', providerId: 'gemini', badge: 'Pro', context: '1M', isFallback: true },
   // OpenRouter
   { id: 'openrouter/auto', name: 'OpenRouter Auto', provider: 'openrouter', providerId: 'openrouter', badge: 'Auto', context: '128k', isFallback: true },
   { id: 'anthropic/claude-sonnet-4', name: 'Claude Sonnet 4', provider: 'openrouter', providerId: 'openrouter', badge: 'Pro', context: '200k', isFallback: true },
   { id: 'openai/gpt-4.1', name: 'GPT-4.1', provider: 'openrouter', providerId: 'openrouter', badge: 'Pro', context: '1M', isFallback: true },
-  { id: 'meta-llama/llama-3.3-70b-instruct:free', name: 'Llama 3.3 70B Instruct', provider: 'openrouter', providerId: 'openrouter', badge: 'Free', context: '128k', isFree: true, pricingInput: 0, pricingOutput: 0, isFallback: true },
   { id: 'deepseek/deepseek-chat-v3-0324:free', name: 'DeepSeek V3', provider: 'openrouter', providerId: 'openrouter', badge: 'Free', context: '128k', isFree: true, pricingInput: 0, pricingOutput: 0, isFallback: true },
   { id: 'openrouter/free', name: 'OpenRouter Free Router', provider: 'openrouter', providerId: 'openrouter', badge: 'Free', context: '128k', isFree: true, pricingInput: 0, pricingOutput: 0, isFallback: true },
   // AntiGravity (base entry — live CLI models are grouped automatically)
@@ -133,11 +133,13 @@ export async function loadGroupedModels(): Promise<{
         liveProviders.push(cat.key);
         merged.push(...(cat.key === 'google-gemini' ? sortGeminiModels(liveForCat) : liveForCat));
       } else {
-        merged.push(...FALLBACK_MODELS.filter((m) => m.provider === cat.key));
+        const safeFallback = FALLBACK_MODELS.filter((m) => m.provider === cat.key && !isDeprecatedModel(m.id, { displayName: m.name }));
+        merged.push(...(cat.key === 'google-gemini' ? sortGeminiModels(safeFallback) : safeFallback));
       }
     }
     return { groups: groupModels(merged), liveProviders, errors };
   } catch {
-    return { groups: groupModels(FALLBACK_MODELS), liveProviders: [], errors: {} };
+    const safeFallback = FALLBACK_MODELS.filter((m) => !isDeprecatedModel(m.id, { displayName: m.name }));
+    return { groups: groupModels(safeFallback), liveProviders: [], errors: {} };
   }
 }

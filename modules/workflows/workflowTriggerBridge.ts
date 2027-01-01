@@ -38,7 +38,7 @@ function persistCronSchedule(db: DatabaseSync, workflowId: string, nodeId: strin
     const schedId = `sch-wf-${workflowId}-${nodeId}`.slice(0, 64);
     const existingTrigger = proactiveRepo.getTrigger(triggerId);
     if (!existingTrigger) {
-      const targetAgentId = new SqliteAgentRepository(db).list()[0]?.id ?? 'bot-orchestrator';
+      const targetAgentId = new SqliteAgentRepository(db).list()[0]?.id ?? 'nexus-orchestrator';
       proactiveRepo.createTrigger({
         id: triggerId,
         name: `Workflow ${workflowId} (${nodeId})`,

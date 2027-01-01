@@ -180,7 +180,7 @@ export default function App() {
     pendingArtifactModal, setPendingArtifactModal, markArtifactStarted, markArtifactCancelled, markArtifactGenerated, startBackgroundArtifact, reopenArtifactModal,
     sendMessage, cancelBotStream, deleteMessage, clearCurrentChat, startNewChat, selectThread, deleteThread, editAndRegenerate,
   } = useBotChat(selectedBot, effectiveModelId, effectiveEffort, activeWorkspace);
-  const remoteWorkingBotIds = useActivitySync();
+  const remoteWorkingBotIds = useActivitySync(authReady);
   const mergedWorkingBotIds = useMemo(() => [...new Set([...workingBotIds, ...remoteWorkingBotIds])], [workingBotIds, remoteWorkingBotIds]);
 
   const handleSelectModel = useCallback((model: GroupedModel, effort: EffortLevel | null) => {
@@ -206,6 +206,7 @@ export default function App() {
   const toggleTheme = useCallback(() => setTheme((t) => (t === 'dark' ? 'light' : 'dark')), []);
 
   if (authRequired) return <CloudLoginScreen onSuccess={() => window.location.reload()} />;
+  if (!authReady) return <div className="flex h-[100dvh] w-full items-center justify-center bg-[var(--nx-bg)] text-sm text-[var(--nx-text-muted)]">Ładowanie NEXUS...</div>;
 
   return (
     <div className="flex h-[100dvh] w-full flex-col overflow-hidden bg-[var(--nx-bg)] text-[var(--nx-text)]">

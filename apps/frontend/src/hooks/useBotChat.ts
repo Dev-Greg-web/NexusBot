@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { cloneBotAiConfig, type ChatAttachment, type ChatMessage } from '../types/ai';
 import type { Bot } from '../types/bot';
-import { fetchAgentMessagesApi } from '../utils/agentsApi';
+import { fetchAgentMessagesApi, updateAgentMessageApi } from '../utils/agentsApi';
 import { streamBotChat } from '../utils/api';
 import { runDualBotWithSynthesis } from '../utils/dualBotChat';
 import { toAttachmentMeta } from '../utils/attachments';
-import { buildChatKey, extractBotIdFromChatKey } from '../utils/chatKey';
+import { buildDefaultChatKey, extractBotIdFromChatKey } from '../utils/chatKey';
 import { applyDeltaToMessage, applyErrorToMessage, isInterruptedDoneEvent, makeMsgId, resolveEffectivePrimary, shouldPlaySuccessChime } from '../utils/chatStreamHelpers';
 import { playCompletionChime } from '../utils/sound';
 import { enqueueChatComputerUseTask, isBackgroundComputerUseRequest } from '../utils/tasksApi';
@@ -42,7 +42,7 @@ export function useBotChat(selectedBot: Bot | null, effectiveModelId?: string | 
   const activeBotId = selectedBot?.id ?? null;
   const activeModelId = (selectedBot?.aiConfig?.primary?.modelId ?? effectiveModelId ?? '').trim() || 'default';
   const activeChatKey = activeBotId
-    ? (customChatKeyByBot[activeBotId] ?? buildChatKey(activeBotId, activeModelId))
+    ? (customChatKeyByBot[activeBotId] ?? buildDefaultChatKey(activeBotId))
     : null;
   const { trackBackgroundTask } = useBackgroundChatSync({ activeBotId, activeChatKey, activeJobsRef, setMessagesByChat });
   const artifactGen = useArtifactGeneration({ activeChatKey, messagesRef, setMessagesByChat });
@@ -81,7 +81,7 @@ export function useBotChat(selectedBot: Bot | null, effectiveModelId?: string | 
       if (!effectiveConfig.primary?.modelId?.trim()) {
         effectiveConfig.primary = resolveEffectivePrimary(selectedBot, effectiveModelId);
       }
-      const chatKey = customChatKeyByBot[botId] ?? buildChatKey(botId, effectiveConfig.primary.modelId);
+      const chatKey = customChatKeyByBot[botId] ?? buildDefaultChatKey(botId);
       if (activeJobsRef.current[chatKey]) return;
 
       const userMessageId = makeMsgId('u');
@@ -119,12 +119,16 @@ export function useBotChat(selectedBot: Bot | null, effectiveModelId?: string | 
 
       if (options?.secondBot) {
         try {
-          await runDualBotWithSynthesis({
+          const finalText = await runDualBotWithSynthesis({
             bot1: selectedBot, bot2: options.secondBot, userText: text,
             history: prevHistory.filter((m) => !m.error).map((m) => ({ role: m.role, content: m.content })),
+            chatKey, userMessageId, assistantMessageId,
             effectiveModelId, effectiveEffort, attachments, temporary: isTemp, signal: controller.signal,
             onUpdate: (md) => patchAssistant((m) => ({ ...m, content: md })),
           });
+          if (!isTemp && finalText.trim()) {
+            await updateAgentMessageApi(botId, assistantMessageId, finalText).catch(() => {});
+          }
           if (!controller.signal.aborted) playCompletionChime();
         } catch (err) {
           patchAssistant((m) => ({ ...m, content: err instanceof Error ? err.message : 'Błąd trybu dwóch botów.', error: true }));

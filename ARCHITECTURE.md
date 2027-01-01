@@ -358,15 +358,25 @@ Mikrofon / ekran
 
 | Zasób | Lokalizacja / zasada |
 |---|---|
-| Główna baza | `data/nexus.db`, SQLite WAL, gitignored |
+| Główna baza (local) | `data/nexus.db`, SQLite WAL, gitignored |
+| Baza w chmurze (cloud) | Neon PostgreSQL (`DATABASE_URL`), wymagana w trybie `cloud` lub `NEXUS_DB_DRIVER=postgres` |
 | Zadania | Tabele `tasks`, `task_runs`, `task_artifacts`, `activity_events` |
-| Sekrety | `.nexus-secrets.enc.json` szyfrowany przez `.nexus-master.key`; backend only |
-| Token Companion | `.nexus-companion.token`; localhost auth |
+| Sekrety (local) | `.nexus-secrets.enc.json` szyfrowany przez `.nexus-master.key`; backend only |
+| Zmienne środowiskowe | `.env` (gitignored, szablon w `.env.example`), ładowane przy starcie przez `shared/config/loadEnv.ts` (`loadDotEnvFile` + `validateStartupEnv`) |
+| Token Companion | `.nexus-companion.token` lub `NEXUS_API_TOKEN`; localhost auth |
 | Stare ustawienia Routera | `.nexus-router-settings.json`, jednorazowy import do SQLite |
 | Profil Chrome | `data/NexusChromeProfile`, sesja zarządzana lokalnie |
 | Frontend cache | `localStorage` dla wyboru bota/modelu, motywu i legacy cache |
 
-**Zakazy:** nie wysyłać sekretów do `localStorage`, nie zwracać ich w API, nie umieszczać `data/`, profili przeglądarki ani kluczy w repozytorium/paczkach kontekstowych.
+### Wymagane i opcjonalne zmienne środowiskowe (bez wartości)
+
+- **Tryb i serwer:** `NODE_ENV`, `NEXUS_RUNTIME_MODE` (`local` | `cloud`), `PORT`, `NEXUS_API_PORT`, `NEXUS_FRONTEND_URL`, `NEXUS_ALLOWED_ORIGINS`, `NEXUS_ASSETS_DIR`.
+- **Autoryzacja Cloud (wymagane gdy `NEXUS_RUNTIME_MODE=cloud`):** `NEXUS_ADMIN_PASSWORD`, `NEXUS_API_TOKEN`, `NEXUS_CRON_SECRET`.
+- **PostgreSQL (wymagane gdy `NEXUS_RUNTIME_MODE=cloud` lub `NEXUS_DB_DRIVER=postgres`):** `DATABASE_URL`, `NEXUS_PG_POOL_MAX`, `NEXUS_PG_SSL_REJECT_UNAUTHORIZED`.
+- **Object Storage (wymagane gdy `NEXUS_STORAGE_PROVIDER=r2`):** `NEXUS_STORAGE_PROVIDER` (`local` | `r2`), `R2_ACCOUNT_ID` lub `S3_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `S3_REGION`.
+- **Dostawcy AI:** `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `OLLAMA_BASE_URL`.
+
+**Zakazy:** nie wysyłać sekretów do `localStorage`, nie zwracać ich w API, nie commitować `.env` ani kluczy, nie umieszczać `data/`, profili przeglądarki ani sekretów w repozytorium/paczkach kontekstowych.
 
 ### Shared Agent Memory
 
@@ -408,23 +418,28 @@ Mikrofon / ekran
 7. Po zmianie struktury aktualizować tę mapę, kontrakty i cache-busting zasobów przeglądarkowych.
 8. Testować: testy modułu, integrację z zależnościami, typecheck, build i rzeczywisty E2E tam, gdzie zmiana dotyczy GUI.
 
-## 15. Szybki indeks implementacji
+## 15. Indeks implementacji, entrypointy i etap projektu
 
-| Obszar | Główne obecne ścieżki opisane w repozytorium |
-|---|---|
-| Backend host | `server/index.ts`, `server/routes/` |
-| Database / repositories | `server/db/`, `server/repositories/` |
-| Event Hub / runtime | `server/runtime/eventHub.ts`, `server/runtime/` |
-| Smart Router / providers | `server/router.ts`, `server/routerState.ts`, `server/providers/`, `server/keyRotation.ts` |
-| Computer Use | `server/computer-use/`, `server/tools/` |
-| Browser / Chrome session | `server/computer-use/browser/` |
-| Orchestrator / agents | `server/runtime/systemOrchestrator.ts`, `agentRegistry.ts`, `orchestrationEngine.ts`, `botDelegation.ts` |
-| Tasks / observability | `server/runtime/taskWorker*.ts`, `server/routes/taskRoutes.ts`, `server/repositories/sqliteTaskRepo.ts` |
-| Presentations | `server/computer-use/presentation/`, `scripts/presentation_engine.py` |
-| NEXUS LIVE | `server/live/`, `companion/liveWindow.cjs`, `src/components/live/` |
-| Frontend | `src/App.tsx`, `src/components/`, `src/hooks/`, `src/utils/` |
-| Windows Companion | `companion/` |
+- **Aktualny etap projektu:** NEXUS v1.1.0+ (tryb `local` z SQLite + Electron Companion oraz tryb `cloud` z Neon PostgreSQL, Cloudflare R2 / S3 i walidacją `.env` przy starcie).
+- **Główne entrypointy:**
+  - Backend API + WebSocket: `apps/backend/index.ts` (279 linii)
+  - Frontend React SPA: `apps/frontend/src/main.tsx` (14 linii) → `apps/frontend/src/App.tsx` (300 linii)
+  - Desktop Companion (Electron): `apps/desktop/main.cjs` (60 linii)
+- **Zasada limitu linii:** wszystkie nowe i modyfikowane pliki źródłowe muszą mieć `<= 300` linii.
 
----
-
-**Uwaga o zgodności:** ten dokument opisuje architekturę na podstawie przekazanego opisu i załączonego `ARCHITECTURE.md`. Docelowe foldery z sekcji 2 nie oznaczają, że migracja repozytorium do takiego układu została już wykonana. Stan implementacji należy potwierdzać na podstawie aktualnego drzewa plików i testów.
+| Obszar | Kluczowe pliki (z liczbą linii) | Rola |
+|---|---|---|
+| Backend host & lifecycle | `apps/backend/index.ts` (279), `apps/backend/serverLifecycle.ts` (95), `apps/backend/httpSecurity.ts` (149), `apps/backend/staticAssets.ts` (67) | Serwer HTTP, CORS/security headers, graceful shutdown, statyczny frontend |
+| Backend routes | `apps/backend/routes/*.ts` (29 plików, m.in. `chatRoute.ts` 292, `taskRoutes.ts` 299, `computerUseRoutes.ts` 300, `keyRoutes.ts` 124) | Endpointy REST/SSE dla czatu, zadań, kluczy, orchestracji, pamięci i CU |
+| Konfiguracja i `.env` | `shared/config/loadEnv.ts` (68), `shared/config/runtimeMode.ts` (114) | Ładowanie `.env` przy starcie i walidacja wymaganych zmiennych |
+| Bezpieczeństwo | `shared/security/cloudAuth.ts` (225), `shared/security/sessionAuth.ts` (163), `shared/security/companionAuth.ts` (71), `shared/security/secretRedaction.ts` (54), `shared/security/processEnv.ts` (42), `shared/security/secretsCrypto.ts` (202) | Autoryzacja local/cloud, redakcja sekretów, szyfrowanie sejfu lokalnego |
+| Database / repositories | `shared/database/db/*.ts`, `shared/database/repositories/*.ts`, `shared/database/cloud/*.ts` (`pgPool.ts` 130, `cloudDatabase.ts` 41) | SQLite WAL, Neon PostgreSQL, migracje i repozytoria |
+| Storage | `shared/storage/objectStorage.ts` (264) | Lokalny FS oraz S3/R2 object storage |
+| Event Hub / runtime | `shared/event-hub/eventHub.ts`, `shared/event-hub/activityWatchdog.ts` | Zdarzenia trwałe, SSE i watchdog |
+| Smart Router / providers | `modules/router/*.ts`, `shared/providers/*.ts`, `shared/security/keyRotation.ts` (123) | Katalog modeli, fallback, cooldown, Gemini/OpenRouter/Groq/`agy` |
+| Computer Use & Browser | `modules/computer-use/*.ts`, `modules/browser/*.ts`, `modules/tools/*.ts` | Sterowanie pulpitem (`desk-mcp`), Focus Guard, sesja Chrome CDP |
+| Orchestrator / agents / tasks | `modules/orchestrator/*.ts`, `modules/agents/*.ts`, `modules/tasks/*.ts` | Planowanie DAG, delegowanie, trwała kolejka zadań |
+| Presentations / Media / Docs | `modules/presentations/*.ts`, `modules/documents/*.ts`, `modules/media/**`, `scripts/presentation_engine.py` | Generowanie i weryfikacja prezentacji, dokumentów i mediów |
+| NEXUS LIVE | `modules/nexus-live/*.ts`, `apps/desktop/liveWindow.cjs` (217), `apps/frontend/src/components/live/` | Sesja głosowo-wizyjna LIVE, VAD/STT/TTS, WebSocket |
+| Frontend | `apps/frontend/src/App.tsx` (300), `apps/frontend/src/components/**`, `apps/frontend/src/hooks/**`, `apps/frontend/src/utils/**` | Interfejs workspace, czat, ustawienia, obserwowalność zadań |
+| Windows Companion | `apps/desktop/main.cjs` (60), `apps/desktop/backendClient.cjs` (249), `apps/desktop/dockIpc.cjs` (293), `apps/desktop/overlayController.cjs` (288) | Dock Electron, tray, overlay, auto-updater |

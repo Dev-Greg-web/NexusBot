@@ -1,5 +1,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { isCloudPostgresActive } from '../../shared/database/cloud/cloudDatabase.ts';
+import { unavailableInCloudPayload } from '../../shared/config/runtimeMode.ts';
 import { getDatabase } from '../../shared/database/db/connection.ts';
+import { resumeWorkflowFromApproval } from '../workflows/workflowApprovalResume.ts';
 import {
   createApprovalRequest,
   listApprovalRequests,
@@ -19,6 +22,10 @@ export async function handleApprovalRoutes(
   searchParams?: URLSearchParams,
 ): Promise<boolean> {
   if (!pathname.startsWith('/api/approvals')) return false;
+  if (isCloudPostgresActive()) {
+    sendJson(res, 503, unavailableInCloudPayload('approval_inbox', 'Approval Inbox is currently unavailable in cloud Postgres mode.'));
+    return true;
+  }
   const db = getDatabase();
 
   if (method === 'GET' && pathname === '/api/approvals') {
@@ -76,6 +83,9 @@ export async function handleApprovalRoutes(
       if (!approval) {
         sendJson(res, 404, { error: 'Nie znaleziono prośby o zatwierdzenie.' });
         return true;
+      }
+      if (approval.kind === 'workflow_approval') {
+        void resumeWorkflowFromApproval(db, approval).catch(() => {});
       }
       sendJson(res, 200, { approval });
     } catch (err) {

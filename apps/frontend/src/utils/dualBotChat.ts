@@ -20,6 +20,9 @@ async function runSingleBot(
   bot: Bot,
   messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>,
   opts: {
+    chatKey?: string;
+    userMessageId?: string;
+    assistantMessageId?: string;
     effectiveModelId?: string | null;
     effectiveEffort?: string | null;
     attachments?: ChatAttachment[];
@@ -38,6 +41,9 @@ async function runSingleBot(
     {
       botId: bot.id,
       botName: bot.name,
+      chatKey: opts.chatKey,
+      userMessageId: opts.userMessageId,
+      assistantMessageId: opts.assistantMessageId,
       temporary: opts.temporary,
       disableAutoTools: true,
       effort: opts.effectiveEffort,
@@ -91,6 +97,9 @@ export async function runDualBotWithSynthesis(opts: {
   bot2: Bot;
   userText: string;
   history: Array<{ role: 'user' | 'assistant'; content: string }>;
+  chatKey?: string;
+  userMessageId?: string;
+  assistantMessageId?: string;
   effectiveModelId?: string | null;
   effectiveEffort?: string | null;
   attachments?: ChatAttachment[];
@@ -123,11 +132,17 @@ export async function runDualBotWithSynthesis(opts: {
   const [r1, r2] = await Promise.allSettled([
     runSingleBot(bot1, baseMsgs, {
       ...opts,
+      chatKey: opts.chatKey,
+      userMessageId: opts.userMessageId,
+      assistantMessageId: opts.assistantMessageId,
       temporary: Boolean(opts.temporary),
       onDelta: (text) => { s1.text = text; renderProgress(false); },
     }).then((res) => { s1.done = true; s1.text = res.text; s1.error = res.error; renderProgress(true); return res; }),
     runSingleBot(bot2, baseMsgs, {
       ...opts,
+      chatKey: undefined,
+      userMessageId: undefined,
+      assistantMessageId: undefined,
       temporary: true,
       onDelta: (text) => { s2.text = text; renderProgress(false); },
     }).then((res) => { s2.done = true; s2.text = res.text; s2.error = res.error; renderProgress(true); return res; }),
@@ -156,6 +171,7 @@ export async function runDualBotWithSynthesis(opts: {
       {
         botId: bot1.id,
         botName: bot1.name,
+        chatKey: opts.chatKey,
         temporary: true,
         disableAutoTools: true,
         effort: 'low',

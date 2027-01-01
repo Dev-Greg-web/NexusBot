@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { pathToFileURL } from 'node:url';
+import { loadDotEnvFile, validateStartupEnv } from '../../shared/config/loadEnv.ts';
 import { getRuntimeConfig } from '../../shared/config/runtimeMode.ts';
 import { isCloudPostgresActive, pingPostgres } from '../../shared/database/cloud/cloudDatabase.ts';
 import { PgUsageRepository } from '../../shared/database/cloud/pgMediaUsageRepos.ts';
@@ -259,6 +260,8 @@ if (isEntrypoint && process.env.NEXUS_NO_LISTEN !== '1') {
   process.on('uncaughtException', (err) => {
     console.error('[nexus-api] uncaughtException:', redactSecrets(err.message));
   });
+  loadDotEnvFile();
+  validateStartupEnv();
   const cfg = getRuntimeConfig();
   const srv = createAppServer();
   void startBackendRuntime()

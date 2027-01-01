@@ -26,6 +26,21 @@ function csvEscape(value: string): string {
   return safe;
 }
 
+export function isQuizAnswerCorrect(
+  q: Pick<QuizQuestion, 'type' | 'correctAnswer'>,
+  userAns: unknown,
+): boolean {
+  if (q.type === 'multiple' && Array.isArray(q.correctAnswer)) {
+    const expected = [...q.correctAnswer].map((v) => String(v).trim()).sort().join('|');
+    const actual = Array.isArray(userAns) ? [...userAns].map((v) => String(v).trim()).sort().join('|') : '';
+    return expected === actual;
+  }
+  if (q.type === 'boolean') {
+    return String(userAns).toLowerCase() === String(q.correctAnswer).toLowerCase();
+  }
+  return String(userAns ?? '').trim().toLowerCase() === String(q.correctAnswer ?? '').trim().toLowerCase();
+}
+
 export class LearningRepository {
   private readonly db: DatabaseSync;
 
@@ -240,16 +255,7 @@ export class LearningRepository {
 
     for (const q of quiz.questions) {
       const userAns = answers[q.id];
-      let correct = false;
-      if (q.type === 'multiple' && Array.isArray(q.correctAnswer)) {
-        const expected = [...q.correctAnswer].map(String).sort().join('|');
-        const actual = Array.isArray(userAns) ? [...userAns].map(String).sort().join('|') : '';
-        correct = expected === actual;
-      } else if (q.type === 'boolean') {
-        correct = String(userAns).toLowerCase() === String(q.correctAnswer).toLowerCase();
-      } else {
-        correct = String(userAns ?? '').trim().toLowerCase() === String(q.correctAnswer ?? '').trim().toLowerCase();
-      }
+      const correct = isQuizAnswerCorrect(q, userAns);
       if (correct) score += 1;
       else {
         wrongIds.push(q.id);

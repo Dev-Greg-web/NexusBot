@@ -264,4 +264,21 @@ export class WorkflowGraphManager {
     if (hasCycle) errors.push('Cycle detected in workflow graph.');
     return { valid: errors.length === 0 && !hasCycle, hasCycle, errors, topologicalOrder };
   }
+
+  updateWorkflow(
+    workflowId: string,
+    patch: { name?: string; description?: string; nodes?: WorkflowNode[]; connections?: WorkflowConnection[]; enabled?: boolean },
+  ): StoredWorkflowRecord | null {
+    const wf = this.getWorkflow(workflowId);
+    if (!wf) return null;
+    if (patch.name !== undefined) wf.name = patch.name.trim() || wf.name;
+    if (Array.isArray(patch.nodes)) wf.nodes = patch.nodes;
+    if (Array.isArray(patch.connections)) wf.connections = patch.connections;
+    return this.persist(wf, 'user');
+  }
+
+  deleteWorkflow(workflowId: string): boolean {
+    const res = this.db.prepare('DELETE FROM workflows WHERE id = ?').run(workflowId);
+    return Number(res.changes) > 0;
+  }
 }

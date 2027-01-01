@@ -86,6 +86,7 @@ export interface ArtifactSpec {
   cards?: Array<{ title: string; description: string; gain?: string; color?: string }>;
   roadmap?: Array<{ step: string; detail: string }>;
   sources?: Array<{ id?: string; title: string; url?: string }>;
+  interactiveHtml?: string;
   outputPath?: string;
 }
 

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { searchWeb } from '../tools/webSearch.ts';
 import { runMissionLlm } from './persistentMissionLlm.ts';
+import { fetchPublicHttp } from '../browser/ssrfFetch.ts';
 import { redactMissionText, type MissionPlanStep, type PersistentMissionRecord } from './persistentMissionRepo.ts';
 
 export interface MissionStepExecutionContext {
@@ -32,13 +33,11 @@ export type MissionTickExecutor = (
   ctx?: MissionStepExecutionContext,
 ) => Promise<MissionTickOutput> | MissionTickOutput;
 
-const WEB_NEED_RE = /\b(aktualn\w*|dziś|dzisiaj|najnowsz\w*|ranking|kurs\w*|cen[ayę]|news\w*|2025|2026|url|źródł\w*|sprawdź\s+w\s+sieci)\b/i;
+export const WEB_NEED_RE = /(?<![\p{L}\p{N}_])(aktualn[\p{L}\p{N}_]*|dziś|dzisiaj|najnowsz[\p{L}\p{N}_]*|ranking|kurs[\p{L}\p{N}_]*|cen[ayę]|news[\p{L}\p{N}_]*|2025|2026|2027|2028|url|źródł[\p{L}\p{N}_]*|sprawdź\s+w\s+sieci)(?![\p{L}\p{N}_])/iu;
 
 function hashText(input: string): string {
   return createHash('sha256').update(input).digest('hex').slice(0, 12);
 }
-
-import { fetchPublicHttp } from '../browser/ssrfFetch.ts';
 
 async function fetchTargetUrlSnapshot(url: string): Promise<{
   ok: boolean;

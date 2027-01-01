@@ -1,6 +1,5 @@
 import { validateApprovedPath } from '../computer-use/localFileService.ts';
 import { killSwitch } from '../../shared/security/killSwitch.ts';
-import { runProcessAsync } from '../../shared/runtime/asyncExec.ts';
 import type { DevSupervisorJob, DevVerificationResult } from './devSupervisorTypes.ts';
 
 export function buildSafeBranchName(slug: string): string {
@@ -23,23 +22,17 @@ export async function runDevSupervisorJob(
     return { ok: false, branch: '', attempts: 0, diffStat: '', status: 'cancelled', error: 'Emergency Stop active.' };
   }
 
-  const safeRepoDir = validateApprovedPath(job.repoDir, opts.approvedDirs, {
+  validateApprovedPath(job.repoDir, opts.approvedDirs, {
     allowAllUserDirs: opts.allowAllUserDirs,
   });
   const branch = buildSafeBranchName(job.branchSlug);
 
-  // Never auto-merge or push; only inspect diffStat
-  const diffProc = await runProcessAsync('git', ['diff', '--stat'], {
-    cwd: safeRepoDir,
-    timeoutMs: 10_000,
-  });
-
   return {
-    ok: diffProc.ok,
+    ok: false,
     branch,
-    attempts: 1,
-    diffStat: diffProc.stdout.trim(),
-    status: diffProc.ok ? 'ready_for_review' : 'failed',
-    error: diffProc.ok ? undefined : diffProc.stderr,
+    attempts: 0,
+    diffStat: '',
+    status: 'failed',
+    error: 'Dev Supervisor execution is not implemented yet (501 Not Implemented).',
   };
 }

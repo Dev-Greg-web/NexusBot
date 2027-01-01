@@ -16,7 +16,7 @@ export function useBotChatThreads(opts: {
   clearJobFlag: (chatKey: string) => void;
 }) {
   const {
-    activeBotId, activeChatKey, activeModelId, messagesRef,
+    activeBotId, activeChatKey, messagesRef,
     requestControllersRef, chatRequestIdRef,
     setCustomChatKeyByBot, setMessagesByChat, setLoadedChatKeys, clearJobFlag,
   } = opts;
@@ -32,11 +32,11 @@ export function useBotChatThreads(opts: {
 
   const startNewChat = useCallback(() => {
     if (!activeBotId) return;
-    const newKey = createNewThreadChatKey(activeBotId, activeModelId);
+    const newKey = createNewThreadChatKey(activeBotId);
     setCustomChatKeyByBot((prev) => ({ ...prev, [activeBotId]: newKey }));
     setMessagesByChat((prev) => ({ ...prev, [newKey]: [] }));
     setLoadedChatKeys((prev) => ({ ...prev, [newKey]: true }));
-  }, [activeBotId, activeModelId, setCustomChatKeyByBot, setMessagesByChat, setLoadedChatKeys]);
+  }, [activeBotId, setCustomChatKeyByBot, setMessagesByChat, setLoadedChatKeys]);
 
   const selectThread = useCallback((chatKey: string) => {
     if (!activeBotId) return;
@@ -50,12 +50,12 @@ export function useBotChatThreads(opts: {
     setLoadedChatKeys((prev) => { const c = { ...prev }; delete c[chatKey]; return c; });
     void clearAgentMessagesApi(activeBotId, chatKey).catch(() => {});
     if (chatKey === activeChatKey) {
-      const freshKey = createNewThreadChatKey(activeBotId, activeModelId);
+      const freshKey = createNewThreadChatKey(activeBotId);
       setCustomChatKeyByBot((prev) => ({ ...prev, [activeBotId]: freshKey }));
       setMessagesByChat((prev) => ({ ...prev, [freshKey]: [] }));
       setLoadedChatKeys((prev) => ({ ...prev, [freshKey]: true }));
     }
-  }, [activeBotId, activeChatKey, activeModelId, abortChat, setMessagesByChat, setLoadedChatKeys, setCustomChatKeyByBot]);
+  }, [activeBotId, activeChatKey, abortChat, setMessagesByChat, setLoadedChatKeys, setCustomChatKeyByBot]);
 
   const cancelBotStream = useCallback((botId: string) => {
     if (activeChatKey && extractBotIdFromChatKey(activeChatKey) === botId && chatRequestIdRef.current.has(activeChatKey)) {
