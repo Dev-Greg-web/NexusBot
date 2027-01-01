@@ -1,6 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { isCloudPostgresActive } from '../../../shared/database/cloud/cloudDatabase.ts';
+import { getPgRepos, isCloudPostgresActive } from '../../../shared/database/cloud/cloudDatabase.ts';
 import { getRuntimeConfig, unavailableInCloudPayload } from '../../../shared/config/runtimeMode.ts';
 import { getDatabase } from '../../../shared/database/db/connection.ts';
 import { ProactivePulseRepository } from '../../../modules/proactive/proactivePulseRepo.ts';
@@ -53,8 +53,36 @@ export async function handleProactivePulseRoutes(
   }
 
   if (!pathname.startsWith('/api/proactive/')) return false;
-  if (getRuntimeConfig().isCloud || isCloudPostgresActive()) {
-    sendJson(res, 503, unavailableInCloudPayload('proactive_pulse', 'Proactive Pulse requires local SQLite and is unavailable in cloud mode.'));
+  if (isCloudPostgresActive()) {
+    const pgRepo = getPgRepos().proactivePulse;
+    if (pathname === '/api/proactive/settings') {
+      if (method === 'GET') { sendJson(res, 200, { settings: await pgRepo.getSettings() }); return true; }
+      if (method === 'PUT') { sendJson(res, 200, { settings: await pgRepo.updateSettings(await readJsonBody(req)) }); return true; }
+    }
+    if (method === 'GET' && pathname === '/api/proactive/signals') {
+      sendJson(res, 200, { signals: await pgRepo.listSignals() }); return true;
+    }
+    if (method === 'GET' && pathname === '/api/proactive/proposals') {
+      sendJson(res, 200, { proposals: await pgRepo.listProposals() }); return true;
+    }
+    const pgAccept = pathname.match(/^\/api\/proactive\/proposals\/([^/]+)\/accept$/);
+    if (method === 'POST' && pgAccept) {
+      const result = await pgRepo.acceptProposal(decodeURIComponent(pgAccept[1]));
+      sendJson(res, result.status ?? (result.ok ? 200 : 404), result);
+      return true;
+    }
+    const pgDismiss = pathname.match(/^\/api\/proactive\/proposals\/([^/]+)\/dismiss$/);
+    if (method === 'POST' && pgDismiss) {
+      const b = await readJsonBody(req);
+      const result = await pgRepo.dismissProposal(decodeURIComponent(pgDismiss[1]), typeof b.note === 'string' ? b.note : undefined);
+      sendJson(res, result.ok ? 200 : 404, result);
+      return true;
+    }
+    sendJson(res, 503, unavailableInCloudPayload('proactive_pulse', 'This Proactive Pulse action requires local SQLite analyzer.'));
+    return true;
+  }
+  if (getRuntimeConfig().isCloud) {
+    sendJson(res, 503, unavailableInCloudPayload('proactive_pulse', 'Proactive Pulse in cloud requires Postgres DATABASE_URL.'));
     return true;
   }
   const db = getDatabase();

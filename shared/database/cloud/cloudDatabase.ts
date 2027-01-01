@@ -1,7 +1,9 @@
 import { getRuntimeConfig } from '../../config/runtimeMode.ts';
 import { PgAgentRepository, PgMessageRepository } from './pgCoreRepos.ts';
 import { PgMediaVaultRepository, PgStudyGuideRepository, PgUsageRepository } from './pgMediaUsageRepos.ts';
+import { PgAgentMemoryRepository, PgMemoryRepository } from './pgMemoryRepo.ts';
 import { PgPersistentMissionRepo } from './pgPersistentMissionRepo.ts';
+import { PgProactiveEventsRepository, PgProactivePulseRepository } from './pgProactiveRepo.ts';
 import { runCloudMigrationsIfNeeded } from './pgMigrations.ts';
 import { closePostgresPool, getPostgresPool, pingPostgres } from './pgPool.ts';
 import { seedCloudStarterDataIfEmpty } from './pgStarterSeed.ts';
@@ -34,6 +36,10 @@ export function getPgRepos() {
     usage: new PgUsageRepository(),
     studyGuides: new PgStudyGuideRepository(),
     persistentMissions: new PgPersistentMissionRepo(),
+    memory: new PgMemoryRepository(),
+    agentMemory: new PgAgentMemoryRepository(),
+    proactivePulse: new PgProactivePulseRepository(),
+    proactiveEvents: new PgProactiveEventsRepository(),
   };
 }
 

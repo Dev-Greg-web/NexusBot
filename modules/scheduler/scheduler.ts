@@ -1,3 +1,4 @@
+import { isCloudPostgresActive } from '../../shared/database/cloud/cloudDatabase.ts';
 import { getDatabase } from '../../shared/database/db/connection.ts';
 import { SqliteProactiveRepository } from '../../shared/database/repositories/sqliteProactiveRepo.ts';
 import { buildScheduleDedupeKey, getNextRunAt } from './cron.ts';
@@ -19,6 +20,19 @@ export interface ScheduleTickResult {
 }
 
 export function tickScheduler(now: Date = new Date()): ScheduleTickResult {
+  if (isCloudPostgresActive()) {
+    if (!persistentTickInFlight) {
+      persistentTickInFlight = true;
+      void tickPersistentMissions(now)
+        .catch((err) => {
+          console.error('[nexus-scheduler] Cloud persistent missions tick error:', err instanceof Error ? err.message : String(err));
+        })
+        .finally(() => {
+          persistentTickInFlight = false;
+        });
+    }
+    return { checked: 0, fired: 0, errors: [] };
+  }
   const db = getDatabase();
   const repo = new SqliteProactiveRepository(db);
   const nowIso = now.toISOString();

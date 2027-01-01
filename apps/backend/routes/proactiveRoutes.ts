@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isCloudPostgresActive } from '../../../shared/database/cloud/cloudDatabase.ts';
 import { getRuntimeConfig, unavailableInCloudPayload } from '../../../shared/config/runtimeMode.ts';
+import { handleProactiveCloudRoutes } from './proactiveCloudRoutes.ts';
 import { getDatabase } from '../../../shared/database/db/connection.ts';
 import type { TriggerKind } from '../../../shared/database/repositories/proactiveInterfaces.ts';
 import { SqliteAgentRepository } from '../../../shared/database/repositories/sqliteAgentRepo.ts';
@@ -30,8 +31,9 @@ export async function handleProactiveRoutes(
     path.startsWith('/api/schedules') ||
     path.startsWith('/api/notifications');
   if (!isMatch) return false;
-  if (getRuntimeConfig().isCloud || isCloudPostgresActive()) {
-    sendJson(res, 503, unavailableInCloudPayload('proactive', 'Proactive schedules and triggers require local SQLite and are unavailable in cloud mode.'));
+  if (isCloudPostgresActive()) return handleProactiveCloudRoutes(method, path, req, res, sendJson, searchParams);
+  if (getRuntimeConfig().isCloud) {
+    sendJson(res, 503, unavailableInCloudPayload('proactive', 'Proactive schedules and triggers require Postgres DATABASE_URL in cloud mode.'));
     return true;
   }
   const db = getDatabase();

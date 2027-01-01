@@ -1,8 +1,8 @@
-import { getDatabase } from '../../shared/database/db/connection.ts';
 import { emitTaskEvent } from '../../shared/event-hub/eventHub.ts';
 import { killSwitch } from '../../shared/security/killSwitch.ts';
 import { buildMissionFinalReport, saveMissionReportToVault } from './persistentMissionAuditor.ts';
 import { runCheckScript, type CheckScriptConfig } from './checkScriptRunner.ts';
+import { getMissionRepoAdapter, type MissionRepoAdapter } from './missionRepoAdapter.ts';
 import {
   defaultMissionExecutor,
   type MissionStepExecutionContext,
@@ -19,19 +19,13 @@ import {
 } from './persistentMissionPlanner.ts';
 import {
   detectIrreversibleExternalAction,
-  PersistentMissionRepo,
   redactMissionText,
   type MissionCheckpoint,
   type MissionHistoryEntry,
   type PersistentMissionRecord,
 } from './persistentMissionRepo.ts';
 
-export {
-  buildMissionFinalReport,
-  type MissionStepExecutionContext,
-  type MissionTickExecutor,
-  type MissionTickOutput,
-};
+export { buildMissionFinalReport, type MissionStepExecutionContext, type MissionTickExecutor, type MissionTickOutput };
 
 let killHookBound = false;
 const activeMissionIds = new Set<string>();
@@ -41,41 +35,32 @@ export function bindPersistentMissionKillSwitch(): void {
   if (killHookBound) return;
   killHookBound = true;
   killSwitch.registerKillHook((reason) => {
-    try {
-      new PersistentMissionRepo(getDatabase()).pauseAllActive(reason || 'Emergency Stop');
-    } catch { /* ignore if DB closed */ }
+    void getMissionRepoAdapter().pauseAllActive(reason || 'Emergency Stop').catch(() => {});
   });
 }
 
 export interface PersistentTickResult {
-  checked: number;
-  executed: number;
-  completed: number;
-  awaitingApproval: number;
-  pausedByKillSwitch: number;
+  checked: number; executed: number; completed: number; awaitingApproval: number; pausedByKillSwitch: number;
 }
 
 async function finalizeMission(
-  repo: PersistentMissionRepo,
+  repo: MissionRepoAdapter,
   mission: PersistentMissionRecord,
   reason: string,
   nowIso: string,
 ): Promise<PersistentMissionRecord> {
   const report = buildMissionFinalReport({ ...mission, updatedAt: nowIso }, reason);
   const reportAssetId = await saveMissionReportToVault(mission, report);
-  return (
-    repo.update(mission.id, {
-      status: 'completed',
-      finalReport: report,
-      reportAssetId: reportAssetId ?? mission.reportAssetId,
-      checkpoint: { ...mission.checkpoint, pendingReason: undefined, pendingStepId: undefined },
-      updatedAt: nowIso,
-    }) ?? mission
-  );
+  return (await repo.update(mission.id, {
+    status: 'completed', finalReport: report,
+    reportAssetId: reportAssetId ?? mission.reportAssetId,
+    checkpoint: { ...mission.checkpoint, pendingReason: undefined, pendingStepId: undefined },
+    updatedAt: nowIso,
+  })) ?? mission;
 }
 
 async function executeSingleMission(
-  repo: PersistentMissionRepo,
+  repo: MissionRepoAdapter,
   mission: PersistentMissionRecord,
   now: Date,
   executor: MissionTickExecutor,
@@ -99,7 +84,7 @@ async function executeSingleMission(
     if (!cs.wakeAgent) {
       const nextRunAt = new Date(now.getTime() + Math.max(1, mission.intervalMinutes || 5) * 60_000).toISOString();
       const history: MissionHistoryEntry[] = [...(cp.history ?? []).slice(-29), { iteration: mission.iterationCount, at: nowIso, summary: `skipped_by_check_script: ${cs.reason}` }];
-      return repo.update(mission.id, { checkpoint: { ...cp, history }, lastRunAt: nowIso, nextRunAt, updatedAt: nowIso }) ?? mission;
+      return (await repo.update(mission.id, { checkpoint: { ...cp, history }, lastRunAt: nowIso, nextRunAt, updatedAt: nowIso })) ?? mission;
     }
   }
   let planTokens = 0;
@@ -138,7 +123,7 @@ async function executeSingleMission(
     }
     cp.pendingReason = reason;
     res.awaitingApproval += 1;
-    return repo.update(mission.id, { status: 'awaiting_approval', checkpoint: cp, updatedAt: nowIso }) ?? mission;
+    return (await repo.update(mission.id, { status: 'awaiting_approval', checkpoint: cp, updatedAt: nowIso })) ?? mission;
   }
 
   const activeStep = step ?? undefined;
@@ -159,7 +144,7 @@ async function executeSingleMission(
     }
     cp.pendingReason = redactMissionText(out.approvalReason || out.summary);
     res.awaitingApproval += 1;
-    return repo.update(mission.id, { status: 'awaiting_approval', checkpoint: cp, updatedAt: nowIso }) ?? mission;
+    return (await repo.update(mission.id, { status: 'awaiting_approval', checkpoint: cp, updatedAt: nowIso })) ?? mission;
   }
 
   const nextIter = mission.iterationCount + 1;
@@ -226,7 +211,7 @@ async function executeSingleMission(
   const doneAfter =
     allStepsHandled || nextIter >= mission.maxIterations || nextTokens >= mission.tokenBudget || Date.parse(nextRunAt) > Date.parse(mission.endsAt);
 
-  const updated = repo.update(mission.id, {
+  const updated = await repo.update(mission.id, {
     iterationCount: nextIter,
     tokensUsed: nextTokens,
     checkpoint: cp,
@@ -266,12 +251,12 @@ export async function runMissionSingleTick(
   executor: MissionTickExecutor = defaultMissionExecutor,
 ): Promise<PersistentMissionRecord | null> {
   bindPersistentMissionKillSwitch();
-  const repo = new PersistentMissionRepo(getDatabase());
+  const repo = getMissionRepoAdapter();
   if (killSwitch.isStopped()) {
-    repo.pauseAllActive('Emergency Stop');
-    return repo.getById(missionId);
+    await repo.pauseAllActive('Emergency Stop');
+    return await repo.getById(missionId);
   }
-  const mission = repo.getById(missionId);
+  const mission = await repo.getById(missionId);
   if (!mission) return null;
   if (mission.status === 'completed' || mission.status === 'cancelled') return mission;
   if (activeMissionIds.has(missionId)) return mission;
@@ -287,14 +272,14 @@ export async function tickPersistentMissions(
   executor: MissionTickExecutor = defaultMissionExecutor,
 ): Promise<PersistentTickResult> {
   bindPersistentMissionKillSwitch();
-  const repo = new PersistentMissionRepo(getDatabase());
+  const repo = getMissionRepoAdapter();
   if (killSwitch.isStopped()) {
-    return { checked: 0, executed: 0, completed: 0, awaitingApproval: 0, pausedByKillSwitch: repo.pauseAllActive('Emergency Stop') };
+    return { checked: 0, executed: 0, completed: 0, awaitingApproval: 0, pausedByKillSwitch: await repo.pauseAllActive('Emergency Stop') };
   }
-  const due = repo.listDue(now.toISOString());
+  const due = await repo.listDue(now.toISOString());
   const res: PersistentTickResult = { checked: due.length, executed: 0, completed: 0, awaitingApproval: 0, pausedByKillSwitch: 0 };
   for (const mission of due) {
-    if (killSwitch.isStopped()) { res.pausedByKillSwitch += repo.pauseAllActive('Emergency Stop'); break; }
+    if (killSwitch.isStopped()) { res.pausedByKillSwitch += await repo.pauseAllActive('Emergency Stop'); break; }
     if (activeMissionIds.has(mission.id)) continue;
     activeMissionIds.add(mission.id);
     try { await executeSingleMission(repo, mission, now, executor, res); }

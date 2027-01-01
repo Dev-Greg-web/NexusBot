@@ -227,7 +227,7 @@ async function main() {
       } else failedTabs.push(`${tab}(brak)`);
     }
     const betaToggle = page.getByLabel(/Pokaż funkcje eksperymentalne/i).first();
-    const betaFound = (await betaToggle.count()) > 0;
+    const betaFound = await betaToggle.waitFor({ state: 'visible', timeout: 3000 }).then(() => true).catch(() => false);
     if (betaFound) await betaToggle.check({ force: true });
     await sleep(300);
     const betaChecked = betaFound && (await betaToggle.isChecked().catch(() => false));

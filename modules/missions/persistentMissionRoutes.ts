@@ -185,7 +185,7 @@ export async function handlePersistentMissionRoutes(
       const updated = usePg
         ? await getPgRepos().persistentMissions.update(id, patch)
         : new PersistentMissionRepo(getDatabase()).update(id, patch);
-      if (!usePg && updated) {
+      if (updated) {
         if (updated.executionMode === 'autonomous' && updated.intervalMinutes === 0) {
           triggerContinuousMissionDriver(id);
         } else {
@@ -198,7 +198,7 @@ export async function handlePersistentMissionRoutes(
       const updated = usePg
         ? await getPgRepos().persistentMissions.update(id, patch)
         : new PersistentMissionRepo(getDatabase()).update(id, patch);
-      if (!usePg && updated) {
+      if (updated) {
         if (updated.executionMode === 'autonomous' && updated.intervalMinutes === 0) {
           triggerContinuousMissionDriver(id);
         } else {
@@ -207,15 +207,11 @@ export async function handlePersistentMissionRoutes(
       }
       sendJson(res, 200, { mission: updated });
     } else if (op === 'run-now') {
-      if (usePg) {
-        sendJson(res, 200, { mission: m });
-      } else {
-        const updated = await runMissionSingleTick(id);
-        sendJson(res, 200, { mission: updated });
-      }
+      const updated = await runMissionSingleTick(id);
+      sendJson(res, 200, { mission: updated ?? m });
     } else if (op === 'complete') {
       const report = buildMissionFinalReport(m, 'zakończono ręcznie przez użytkownika');
-      const reportAssetId = usePg ? null : await saveMissionReportToVault(m, report);
+      const reportAssetId = await saveMissionReportToVault(m, report);
       const patch = { status: 'completed' as const, finalReport: report, reportAssetId: reportAssetId ?? m.reportAssetId };
       const updated = usePg
         ? await getPgRepos().persistentMissions.update(id, patch)

@@ -1,3 +1,4 @@
+import { getRuntimeConfig } from '../config/runtimeMode.ts';
 import { getDatabase } from '../database/db/connection.ts';
 import {
   SqliteActivityRepository,
@@ -250,6 +251,16 @@ export function emitTaskEvent(event: NexusStreamEvent): PersistedStreamEvent {
   }
   if (meta.runId && (meta.state === 'COMPLETED' || meta.state === 'FAILED')) {
     markRunTerminal(meta.runId, meta.state);
+  }
+  if (getRuntimeConfig().isCloud || getRuntimeConfig().usePostgres) {
+    const transient: PersistedStreamEvent = {
+      seq: -1, id: `cld-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      type: safeEvent.type, agentId: meta.agentId, taskId: meta.taskId, runId: meta.runId, state: meta.state,
+      payload: sanitizeEventValue(persistencePayload(safeEvent)) as Record<string, unknown>,
+      createdAt: new Date().toISOString(),
+    };
+    for (const listener of listeners) { try { listener(transient); } catch { /* ignore */ } }
+    return transient;
   }
   const persisted = new SqliteActivityRepository(getDatabase()).recordEvent({
     type: safeEvent.type,

@@ -8,7 +8,35 @@ import { buildSharedWorkingContext } from '../../../modules/memory/sharedContext
 import { canAgentReadMemory } from '../../../shared/security/memoryPermissions.ts';
 import { buildRegistryPromptSummary } from '../../../modules/agents/agentRegistry.ts';
 import { buildOrchestratorPrompt } from '../../../modules/agents/botDelegation.ts';
+import { getPgRepos, isCloudPostgresActive } from '../../../shared/database/cloud/cloudDatabase.ts';
 import { getDatabase } from '../../../shared/database/db/connection.ts';
+
+export async function loadChatContextCloud(botId: string, rawMessages: RouteRequest['messages']) {
+  const { agents, memory, agentMemory } = getPgRepos();
+  const agent = await agents.getById(botId);
+  const lastUser = [...rawMessages].reverse().find((message) => message.role === 'user');
+  const lastUserText = lastUser?.content ?? '';
+  const canReadMem = canAgentReadMemory(agent);
+  const [memoryBlock, privateMemBlock] = await Promise.all([
+    canReadMem ? memory.buildSelectivePromptBlock(lastUserText) : Promise.resolve(null),
+    agent && canReadMem ? agentMemory.buildPrivateMemoryBlock(agent.id) : Promise.resolve(null),
+  ]);
+  return {
+    agent,
+    persistAgent: agent !== null,
+    lastUser,
+    lastUserText,
+    memoryBlock,
+    privateMemBlock,
+    sharedContextBlock: null,
+    peerInboxBlock: null,
+    unreadPeerMessageIds: [] as string[],
+    registryBlock: null,
+    orchBlock: null,
+  };
+}
+
+export { isCloudPostgresActive };
 
 export function loadChatContext(db: ReturnType<typeof getDatabase>, botId: string, rawMessages: RouteRequest['messages']) {
   const agentRepo = new SqliteAgentRepository(db);

@@ -1,3 +1,4 @@
+import { getPgRepos, isCloudPostgresActive } from '../../shared/database/cloud/cloudDatabase.ts';
 import { getDatabase } from '../../shared/database/db/connection.ts';
 import { createDefaultStorageAdapter } from '../media/vault/mediaStorageAdapter.ts';
 import { MediaVaultRepository } from '../media/vault/mediaVaultRepo.ts';
@@ -165,8 +166,8 @@ export async function saveMissionReportToVault(
     const filename = `mission-report-${safeId}.md`;
     const relativePath = `documents/${filename}`;
     const stored = await adapter.put(relativePath, Buffer.from(reportMarkdown, 'utf8'), 'text/markdown; charset=utf-8');
-    const asset = new MediaVaultRepository(getDatabase()).create({
-      kind: 'document',
+    const assetInput = {
+      kind: 'document' as const,
       filename,
       mimeType: 'text/markdown',
       sizeBytes: stored.sizeBytes,
@@ -175,7 +176,10 @@ export async function saveMissionReportToVault(
       prompt: redactMissionText(mission.goalPrompt).slice(0, 200),
       agentId: mission.agentId,
       taskId: mission.id,
-    });
+    };
+    const asset = isCloudPostgresActive()
+      ? await getPgRepos().mediaVault.create(assetInput)
+      : new MediaVaultRepository(getDatabase()).create(assetInput);
     return asset.id;
   } catch {
     return null;

@@ -73,12 +73,16 @@ export function SettingsModal({ isOpen, onClose, initialTab = 'providers', updat
     setTab(initialTab);
     loadStatus();
     loadModels();
+  }, [isOpen, initialTab, loadStatus, loadModels]);
+
+  useEffect(() => {
+    if (!isOpen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [isOpen, initialTab, loadStatus, loadModels, onClose]);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
