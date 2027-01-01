@@ -6,10 +6,12 @@ import { killSwitch } from '../../shared/security/killSwitch.ts';
 import { computerUseService } from '../computer-use/computerUseService.ts';
 import { validateApprovedPath } from '../computer-use/localFileService.ts';
 import { normalizeAppKey } from './startupAppIndex.ts';
+import { getProcessNameForHwnd, matchWindowFromList } from './win32ProcessHelper.ts';
 
 export interface VisibleWindowInfo {
   hwnd: unknown;
   title: string;
+  processName?: string;
 }
 
 export interface Win32ActionResult {
@@ -18,6 +20,18 @@ export interface Win32ActionResult {
   title?: string;
   durationMs: number;
   error?: string;
+  errorCode?: string;
+}
+
+const PROTECTED_PROCESS_KEYWORDS = [
+  'explorer', 'csrss', 'winlogon', 'services', 'lsass', 'system',
+  'electron', 'node', 'nexus', 'eksplorator plikow', 'program manager',
+];
+
+export function isProtectedProcessOrTitle(queryOrTitle: string): boolean {
+  const norm = normalizeAppKey(queryOrTitle);
+  if (!norm) return false;
+  return PROTECTED_PROCESS_KEYWORDS.some((kw) => norm === kw || norm.startsWith(`${kw} `) || norm.endsWith(` ${kw}`));
 }
 
 export interface FolderStructureResult {
@@ -105,7 +119,7 @@ export function listVisibleWindowsFast(): { windows: VisibleWindowInfo[]; durati
       const copied = u32.GetWindowTextW(hwnd, buf, len + 1);
       if (copied > 0) {
         const title = buf.subarray(0, copied * 2).toString('utf16le').trim();
-        if (title) windows.push({ hwnd, title });
+        if (title) windows.push({ hwnd, title, processName: getProcessNameForHwnd(hwnd) });
       }
     } catch {
       // Skip unreadable window handle
@@ -121,33 +135,9 @@ export function listVisibleWindowsFast(): { windows: VisibleWindowInfo[]; durati
   return { windows, durationMs: Math.round(performance.now() - started) };
 }
 
-const APP_WINDOW_ALIASES: Record<string, string[]> = {
-  'vs code': ['visual studio code', 'vscode'],
-  vscode: ['visual studio code'],
-  code: ['visual studio code'],
-  chrome: ['google chrome'],
-  przegladarka: ['google chrome', 'microsoft edge', 'firefox'],
-  notatnik: ['notepad', 'notatnik'],
-  kalkulator: ['calculator', 'kalkulator'],
-  resolve: ['davinci resolve'],
-  davinci: ['davinci resolve'],
-};
-
-function findMatchingWindow(query: string): VisibleWindowInfo | null {
-  const norm = normalizeAppKey(query);
-  if (!norm) return null;
-  const candidates = [norm, ...(APP_WINDOW_ALIASES[norm] ?? [])];
+export function findMatchingWindow(query: string, excludeHwnd?: unknown): VisibleWindowInfo | null {
   const { windows } = listVisibleWindowsFast();
-
-  for (const cand of candidates) {
-    const exact = windows.find((w) => normalizeAppKey(w.title) === cand);
-    if (exact) return exact;
-  }
-  for (const cand of candidates) {
-    const match = windows.find((w) => normalizeAppKey(w.title).includes(cand));
-    if (match) return match;
-  }
-  return null;
+  return matchWindowFromList(windows, query, excludeHwnd);
 }
 
 export function focusWindowFast(query: string): Win32ActionResult {
@@ -156,14 +146,14 @@ export function focusWindowFast(query: string): Win32ActionResult {
     const u32 = assertLocalWin32();
     const target = findMatchingWindow(query);
     if (!target) {
-      return { ok: false, summary: `Nie znalazłem otwartego okna „${query}”.`, error: 'window_not_found', durationMs: Math.round(performance.now() - started) };
+      return { ok: false, summary: `Błąd: nie znalazłem otwartego okna „${query}”.`, error: 'WINDOW_NOT_FOUND', errorCode: 'WINDOW_NOT_FOUND', durationMs: Math.round(performance.now() - started) };
     }
     u32.ShowWindow(target.hwnd, SW_RESTORE);
     u32.SetForegroundWindow(target.hwnd);
-    return { ok: true, title: target.title, summary: `Przełączono na ${target.title}.`, durationMs: Math.round(performance.now() - started) };
+    return { ok: true, title: target.title, summary: 'Gotowe.', durationMs: Math.round(performance.now() - started) };
   } catch (err) {
     const code = (err as { code?: string })?.code;
-    return { ok: false, summary: code === 'unavailable_in_cloud' ? 'Sterowanie oknami jest niedostępne w trybie chmurowym.' : `Nie udało się przełączyć na ${query}.`, error: code ?? String(err), durationMs: Math.round(performance.now() - started) };
+    return { ok: false, summary: code === 'unavailable_in_cloud' ? 'Błąd: sterowanie oknami niedostępne w trybie chmurowym.' : `Błąd: nie udało się przełączyć na ${query}.`, error: code ?? String(err), errorCode: code === 'unavailable_in_cloud' ? 'CLOUD_UNAVAILABLE' : 'ACTION_FAILED', durationMs: Math.round(performance.now() - started) };
   }
 }
 
@@ -173,29 +163,35 @@ export function minimizeWindowFast(query: string): Win32ActionResult {
     const u32 = assertLocalWin32();
     const target = findMatchingWindow(query);
     if (!target) {
-      return { ok: false, summary: `Nie znalazłem otwartego okna „${query}”.`, error: 'window_not_found', durationMs: Math.round(performance.now() - started) };
+      return { ok: false, summary: `Błąd: nie znalazłem otwartego okna „${query}”.`, error: 'WINDOW_NOT_FOUND', errorCode: 'WINDOW_NOT_FOUND', durationMs: Math.round(performance.now() - started) };
     }
     u32.ShowWindow(target.hwnd, SW_MINIMIZE);
-    return { ok: true, title: target.title, summary: `Zminimalizowano ${target.title}.`, durationMs: Math.round(performance.now() - started) };
+    return { ok: true, title: target.title, summary: 'Gotowe.', durationMs: Math.round(performance.now() - started) };
   } catch (err) {
     const code = (err as { code?: string })?.code;
-    return { ok: false, summary: code === 'unavailable_in_cloud' ? 'Minimalizacja okien jest niedostępna w trybie chmurowym.' : `Nie udało się zminimalizować ${query}.`, error: code ?? String(err), durationMs: Math.round(performance.now() - started) };
+    return { ok: false, summary: code === 'unavailable_in_cloud' ? 'Błąd: minimalizacja okien niedostępna w trybie chmurowym.' : `Błąd: nie udało się zminimalizować ${query}.`, error: code ?? String(err), errorCode: code === 'unavailable_in_cloud' ? 'CLOUD_UNAVAILABLE' : 'ACTION_FAILED', durationMs: Math.round(performance.now() - started) };
   }
 }
 
 export function closeWindowGracefullyFast(query: string): Win32ActionResult {
   const started = performance.now();
+  if (isProtectedProcessOrTitle(query)) {
+    return { ok: false, summary: `Błąd: proces „${query}” jest chroniony i nie może zostać zamknięty.`, error: 'PROTECTED_PROCESS', errorCode: 'PROTECTED_PROCESS', durationMs: Math.round(performance.now() - started) };
+  }
   try {
     const u32 = assertLocalWin32();
     const target = findMatchingWindow(query);
     if (!target) {
-      return { ok: false, summary: `Nie znalazłem otwartego okna „${query}”.`, error: 'window_not_found', durationMs: Math.round(performance.now() - started) };
+      return { ok: false, summary: `Błąd: nie znalazłem otwartego okna „${query}”.`, error: 'WINDOW_NOT_FOUND', errorCode: 'WINDOW_NOT_FOUND', durationMs: Math.round(performance.now() - started) };
+    }
+    if (isProtectedProcessOrTitle(target.title)) {
+      return { ok: false, title: target.title, summary: `Błąd: okno „${target.title}” należy do chronionego procesu.`, error: 'PROTECTED_PROCESS', errorCode: 'PROTECTED_PROCESS', durationMs: Math.round(performance.now() - started) };
     }
     u32.PostMessageW(target.hwnd, WM_CLOSE, 0, 0);
-    return { ok: true, title: target.title, summary: `Zamknięto ${target.title}.`, durationMs: Math.round(performance.now() - started) };
+    return { ok: true, title: target.title, summary: 'Gotowe.', durationMs: Math.round(performance.now() - started) };
   } catch (err) {
     const code = (err as { code?: string })?.code;
-    return { ok: false, summary: code === 'unavailable_in_cloud' ? 'Zamykanie okien jest niedostępne w trybie chmurowym.' : `Nie udało się zamknąć ${query}.`, error: code ?? String(err), durationMs: Math.round(performance.now() - started) };
+    return { ok: false, summary: code === 'unavailable_in_cloud' ? 'Błąd: zamykanie okien niedostępne w trybie chmurowym.' : `Błąd: nie udało się zamknąć ${query}.`, error: code ?? String(err), errorCode: code === 'unavailable_in_cloud' ? 'CLOUD_UNAVAILABLE' : 'ACTION_FAILED', durationMs: Math.round(performance.now() - started) };
   }
 }
 

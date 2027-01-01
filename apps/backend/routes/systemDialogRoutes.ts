@@ -6,6 +6,7 @@ import path from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { promisify } from 'node:util';
 import { getRuntimeConfig, unavailableInCloudPayload } from '../../../shared/config/runtimeMode.ts';
+import { buildSanitizedProcessEnv } from '../../../shared/security/processEnv.ts';
 
 const execFileAsync = promisify(execFile);
 
@@ -16,12 +17,8 @@ type ReadJsonBody = (req: IncomingMessage) => Promise<Record<string, unknown>>;
  * Opens the native Windows FolderBrowserDialog (TopMost) via PowerShell using a
  * temp UTF-8 .ps1 script (avoids brittle -EncodedCommand CLIXML stderr noise).
  */
-async function pickWindowsFolder(initialDir?: string): Promise<{ ok: boolean; path: string | null; cancelled?: boolean; error?: string }> {
-  if (process.platform !== 'win32') {
-    return { ok: false, path: null, error: 'Natywny wybór folderu jest dostępny tylko w systemie Windows.' };
-  }
-  const safeInit = (initialDir ?? '').replace(/'/g, "''");
-  const scriptLines = [
+export function buildPickFolderScript(): string {
+  return [
     "$ProgressPreference = 'SilentlyContinue'",
     "$ErrorActionPreference = 'Stop'",
     'Add-Type -AssemblyName System.Windows.Forms',
@@ -42,12 +39,19 @@ async function pickWindowsFolder(initialDir?: string): Promise<{ ok: boolean; pa
     '$dlg = New-Object System.Windows.Forms.FolderBrowserDialog',
     "$dlg.Description = 'Wybierz folder roboczy dla NEXUS'",
     '$dlg.ShowNewFolderButton = $true',
-    safeInit ? `if (Test-Path -LiteralPath '${safeInit}') { $dlg.SelectedPath = '${safeInit}' }` : '',
+    'if ($env:NEXUS_INIT_DIR -and (Test-Path -LiteralPath $env:NEXUS_INIT_DIR)) { $dlg.SelectedPath = $env:NEXUS_INIT_DIR }',
     '$result = $dlg.ShowDialog($owner)',
     '$owner.Close()',
     '$owner.Dispose()',
     'if ($result -eq [System.Windows.Forms.DialogResult]::OK -and $dlg.SelectedPath) { [Console]::Out.WriteLine($dlg.SelectedPath) }',
-  ].filter(Boolean).join('\r\n');
+  ].join('\r\n');
+}
+
+async function pickWindowsFolder(initialDir?: string): Promise<{ ok: boolean; path: string | null; cancelled?: boolean; error?: string }> {
+  if (process.platform !== 'win32') {
+    return { ok: false, path: null, error: 'Natywny wybór folderu jest dostępny tylko w systemie Windows.' };
+  }
+  const scriptLines = buildPickFolderScript();
 
   const scriptPath = path.join(os.tmpdir(), `nexus-pick-folder-${randomUUID()}.ps1`);
   try {
@@ -55,7 +59,12 @@ async function pickWindowsFolder(initialDir?: string): Promise<{ ok: boolean; pa
     const { stdout } = await execFileAsync(
       'powershell.exe',
       ['-NoProfile', '-NonInteractive', '-STA', '-ExecutionPolicy', 'Bypass', '-File', scriptPath],
-      { timeout: 120_000, windowsHide: true, encoding: 'utf8' },
+      {
+        timeout: 120_000,
+        windowsHide: true,
+        encoding: 'utf8',
+        env: buildSanitizedProcessEnv({ NEXUS_INIT_DIR: initialDir ?? '' }),
+      },
     );
     const chosen = (stdout ?? '').trim();
     if (!chosen) return { ok: false, cancelled: true, path: null };
@@ -93,7 +102,10 @@ export async function handleSystemDialogRoutes(
       );
       return true;
     }
-    const body = await readJsonBody(req).catch(() => ({} as Record<string, unknown>));
+    const body = await readJsonBody(req).catch((err) => {
+      if (err && typeof err === 'object' && 'status' in err) throw err;
+      return {} as Record<string, unknown>;
+    });
     const initialDir = typeof body.initialDir === 'string' ? body.initialDir.trim() : undefined;
     const result = await pickWindowsFolder(initialDir);
     sendJson(res, 200, result);

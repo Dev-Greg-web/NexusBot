@@ -2,16 +2,14 @@ import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { getSecret } from '../../shared/security/secrets.ts';
 import { killSwitch } from '../../shared/security/killSwitch.ts';
+import {
+  findOllamaVisionModels,
+  resetVisionProviderCaches,
+  runVisionProviders,
+} from './visionProviders.ts';
 
-const OLLAMA_BASE_URL = 'http://127.0.0.1:11434';
-const OPENROUTER_CHAT_URL = 'https://openrouter.ai/api/v1/chat/completions';
-const OPENROUTER_FREE_VISION_MODELS = [
-  'google/gemma-4-31b-it:free',
-  'openrouter/free',
-] as const;
-const VISION_TIMEOUT_MS = 15_000;
+export { findOllamaVisionModels, resetVisionProviderCaches };
 
 export interface ParsedLocateResult {
   found: boolean;
@@ -75,7 +73,7 @@ export function getPrimaryScreenSize(): { width: number; height: number } {
   return { width: 1920, height: 1080 };
 }
 
-function captureScreenJpegBase64(scale = 0.75): { base64: string; width: number; height: number } | null {
+function captureScreenJpegBase64(scale = 0.55, quality = 72): { base64: string; width: number; height: number } | null {
   const tmpFile = path.join(os.tmpdir(), `nexus-live-vision-${Date.now()}.jpg`);
   const safePath = tmpFile.replace(/'/g, "''");
   const ps = [
@@ -88,8 +86,11 @@ function captureScreenJpegBase64(scale = 0.75): { base64: string; width: number;
     '$scaled = New-Object System.Drawing.Bitmap($sw, $sh)',
     '$gs = [System.Drawing.Graphics]::FromImage($scaled)',
     '$gs.DrawImage($bmp, 0, 0, $sw, $sh)',
-    `$scaled.Save('${safePath}', [System.Drawing.Imaging.ImageFormat]::Jpeg)`,
-    '$gs.Dispose(); $scaled.Dispose(); $g.Dispose(); $bmp.Dispose()',
+    '$codec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq "image/jpeg" }',
+    '$ep = New-Object System.Drawing.Imaging.EncoderParameters(1)',
+    `$ep.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter([System.Drawing.Imaging.Encoder]::Quality, [long]${quality})`,
+    `$scaled.Save('${safePath}', $codec, $ep)`,
+    '$ep.Dispose(); $gs.Dispose(); $scaled.Dispose(); $g.Dispose(); $bmp.Dispose()',
     'Write-Output "$($b.Width)x$($b.Height)"',
   ].join('; ');
   try {
@@ -117,138 +118,6 @@ function captureScreenJpegBase64(scale = 0.75): { base64: string; width: number;
   }
 }
 
-async function findOllamaVisionModels(): Promise<string[]> {
-  try {
-    const ac = new AbortController();
-    const timer = setTimeout(() => ac.abort(), 1200);
-    const res = await fetch(`${OLLAMA_BASE_URL}/api/tags`, { signal: ac.signal });
-    clearTimeout(timer);
-    if (!res.ok) return [];
-    const data = (await res.json()) as { models?: Array<{ name?: string }> };
-    const names = (data.models ?? []).map((m) => String(m.name ?? '')).filter(Boolean);
-    const priority = ['qwen3-vl:4b-instruct', 'qwen3-vl:4b', 'qwen3-vl:2b-instruct', 'qwen3-vl:2b'];
-    const ordered: string[] = [];
-    for (const p of priority) {
-      if (names.includes(p) && !ordered.includes(p)) ordered.push(p);
-    }
-    for (const n of names) {
-      if (/(?:-vl|vision)/i.test(n) && !ordered.includes(n)) ordered.push(n);
-    }
-    return ordered;
-  } catch {
-    return [];
-  }
-}
-
-async function callOllamaVision(
-  model: string,
-  prompt: string,
-  base64: string,
-): Promise<{ text: string | null; error?: string }> {
-  try {
-    const ac = new AbortController();
-    const timer = setTimeout(() => ac.abort(), VISION_TIMEOUT_MS);
-    const res = await fetch(`${OLLAMA_BASE_URL}/api/generate`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model,
-        prompt,
-        images: [base64],
-        stream: false,
-        think: false,
-        options: { num_ctx: 2048, temperature: 0.1 },
-      }),
-      signal: ac.signal,
-    });
-    clearTimeout(timer);
-    if (!res.ok) return { text: null, error: `HTTP ${res.status}` };
-    const data = (await res.json()) as { response?: string; error?: string };
-    if (data.error) return { text: null, error: data.error };
-    const text = data.response?.trim() || null;
-    return text ? { text } : { text: null, error: 'empty_response' };
-  } catch (err) {
-    return { text: null, error: err instanceof Error ? err.message : String(err) };
-  }
-}
-
-function readOpenRouterKey(): string | null {
-  try {
-    const fromVault = getSecret('openrouter');
-    if (fromVault) return fromVault;
-  } catch {
-    // Vault unavailable
-  }
-  const fromEnv = process.env.OPENROUTER_API_KEY?.trim();
-  if (fromEnv) return fromEnv;
-  try {
-    const envPath = path.resolve(process.cwd(), '.env');
-    if (!fs.existsSync(envPath)) return null;
-    for (const rawLine of fs.readFileSync(envPath, 'utf8').split(/\r?\n/)) {
-      const line = rawLine.trim();
-      if (!line || line.startsWith('#')) continue;
-      const eq = line.indexOf('=');
-      if (eq === -1) continue;
-      if (line.slice(0, eq).trim() === 'OPENROUTER_API_KEY') {
-        const val = line.slice(eq + 1).trim().replace(/^['"]|['"]$/g, '');
-        if (val) return val;
-      }
-    }
-  } catch {
-    // Ignore .env errors
-  }
-  return null;
-}
-
-async function callOpenRouterVision(prompt: string, base64: string): Promise<{ model: string; text: string } | null> {
-  const apiKey = readOpenRouterKey();
-  if (!apiKey) {
-    console.warn('[nexus-live] free_vision_failed', JSON.stringify({ provider: 'openrouter', reason: 'missing_key' }));
-    return null;
-  }
-  for (const model of OPENROUTER_FREE_VISION_MODELS) {
-    console.info('[nexus-live] free_vision_attempt', JSON.stringify({ provider: 'openrouter', model }));
-    try {
-      const ac = new AbortController();
-      const timer = setTimeout(() => ac.abort(), VISION_TIMEOUT_MS);
-      const res = await fetch(OPENROUTER_CHAT_URL, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          model,
-          messages: [
-            {
-              role: 'user',
-              content: [
-                { type: 'text', text: prompt },
-                { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${base64}` } },
-              ],
-            },
-          ],
-          max_tokens: 300,
-          temperature: 0.2,
-        }),
-        signal: ac.signal,
-      });
-      clearTimeout(timer);
-      if (!res.ok) {
-        console.warn('[nexus-live] free_vision_failed', JSON.stringify({ provider: 'openrouter', model, status: res.status }));
-        continue;
-      }
-      const data = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
-      const text = data.choices?.[0]?.message?.content?.trim();
-      if (text) return { model, text };
-      console.warn('[nexus-live] free_vision_failed', JSON.stringify({ provider: 'openrouter', model, reason: 'empty_response' }));
-    } catch (err) {
-      console.warn('[nexus-live] free_vision_failed', JSON.stringify({ provider: 'openrouter', model, reason: err instanceof Error ? err.message : String(err) }));
-    }
-  }
-  return null;
-}
-
 export async function analyzeScreenFree(input: {
   question: string;
   mode: 'describe' | 'locate';
@@ -257,7 +126,7 @@ export async function analyzeScreenFree(input: {
   if (killSwitch.isStopped()) {
     return { ok: false, summary: 'Emergency Stop aktywny — zablokowano podgląd ekranu.' };
   }
-  const capture = captureScreenJpegBase64(0.75);
+  const capture = captureScreenJpegBase64(0.55, 72);
   if (!capture) {
     return { ok: false, summary: 'Nie udało się wykonać zrzutu ekranu.' };
   }
@@ -266,34 +135,16 @@ export async function analyzeScreenFree(input: {
     ? `Znajdź na tym zrzucie ekranu element: "${input.target || input.question}". Odpowiedz WYŁĄCZNIE czystym JSON-em: {"found": true, "x": 0..1000, "y": 0..1000, "label": "nazwa"} lub {"found": false, "x": 0, "y": 0, "label": ""}.`
     : `${input.question}\nOdpowiedz bardzo zwięźle po polsku (maks. 2 krótkie zdania).`;
 
-  const ollamaModels = await findOllamaVisionModels();
-  if (ollamaModels.length === 0) {
-    console.warn('[nexus-live] free_vision_failed', JSON.stringify({ provider: 'ollama', error: 'ollama_offline_or_no_vl_model' }));
-  } else {
-    for (const ollamaModel of ollamaModels) {
-      console.info('[nexus-live] free_vision_attempt', JSON.stringify({ provider: 'ollama', model: ollamaModel }));
-      const { text, error } = await callOllamaVision(ollamaModel, prompt, capture.base64);
-      if (text) {
-        if (input.mode === 'locate') {
-          const coords = parseNormalizedCoords(text, capture.width, capture.height);
-          return { ok: Boolean(coords?.found), summary: text, provider: `ollama/${ollamaModel}`, coords: coords ?? undefined };
-        }
-        return { ok: true, summary: text, provider: `ollama/${ollamaModel}` };
-      }
-      console.warn('[nexus-live] free_vision_failed', JSON.stringify({ provider: 'ollama', model: ollamaModel, error: error ?? 'empty_response' }));
-    }
-  }
-
-  const orRes = await callOpenRouterVision(prompt, capture.base64);
-  if (orRes) {
+  const res = await runVisionProviders(prompt, capture.base64, 'screen');
+  if (res) {
     if (input.mode === 'locate') {
-      const coords = parseNormalizedCoords(orRes.text, capture.width, capture.height);
-      return { ok: Boolean(coords?.found), summary: orRes.text, provider: `openrouter/${orRes.model}`, coords: coords ?? undefined };
+      const coords = parseNormalizedCoords(res.text, capture.width, capture.height);
+      return { ok: Boolean(coords?.found), summary: res.text, provider: res.provider, coords: coords ?? undefined };
     }
-    return { ok: true, summary: orRes.text, provider: `openrouter/${orRes.model}` };
+    return { ok: true, summary: res.text, provider: res.provider };
   }
 
-  return { ok: false, summary: 'Brak dostępnego darmowego modelu wizyjnego (Ollama VL / OpenRouter Free).' };
+  return { ok: false, summary: 'Brak dostępnego modelu wizyjnego (Gemini / Ollama VL / OpenRouter Free).' };
 }
 
 export function computeCursorCropRect(
@@ -398,18 +249,10 @@ export async function analyzeUnderCursor(input: {
   }
   const prompt = `${input.question}\nCzerwony celownik wskazuje dokładną pozycję kursora myszki. Odpowiedz zwięźle po polsku (maks. 2 krótkie zdania).`;
 
-  const ollamaModels = await findOllamaVisionModels();
-  for (const ollamaModel of ollamaModels) {
-    console.info('[nexus-live] free_vision_attempt', JSON.stringify({ provider: 'ollama', model: ollamaModel, mode: 'cursor' }));
-    const { text, error } = await callOllamaVision(ollamaModel, prompt, capture.base64);
-    if (text) return { ok: true, summary: text, provider: `ollama/${ollamaModel}` };
-    console.warn('[nexus-live] free_vision_failed', JSON.stringify({ provider: 'ollama', model: ollamaModel, error: error ?? 'empty_response' }));
-  }
+  const res = await runVisionProviders(prompt, capture.base64, 'cursor');
+  if (res) return { ok: true, summary: res.text, provider: res.provider };
 
-  const orRes = await callOpenRouterVision(prompt, capture.base64);
-  if (orRes) return { ok: true, summary: orRes.text, provider: `openrouter/${orRes.model}` };
-
-  return { ok: false, summary: 'Brak dostępnego darmowego modelu wizyjnego do analizy pod kursorem.' };
+  return { ok: false, summary: 'Brak dostępnego modelu wizyjnego do analizy pod kursorem.' };
 }
 
 export async function visualClickFree(target: string): Promise<{ ok: boolean; summary: string }> {

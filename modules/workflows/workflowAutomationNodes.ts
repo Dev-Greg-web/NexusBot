@@ -1,5 +1,6 @@
 import type { WorkflowNode } from '../../shared/contracts/workflowTypes.ts';
 import { killSwitch } from '../../shared/security/killSwitch.ts';
+import { fetchPublicHttp } from '../browser/ssrfFetch.ts';
 import { assertPublicHttpUrl } from '../browser/ssrfGuard.ts';
 import {
   readSafePath,
@@ -85,18 +86,15 @@ export async function executeAutomationNode(
         cfg.method !== 'GET' && cfg.bodyJson?.trim()
           ? resolveWorkflowTemplate(cfg.bodyJson, exprCtx)
           : undefined;
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), timeoutMs);
-      const onAbort = () => controller.abort();
-      signal?.addEventListener('abort', onAbort, { once: true });
       try {
-        const res = await fetch(resolvedUrl, {
+        const res = await fetchPublicHttp(resolvedUrl, {
           method: cfg.method || 'GET',
           headers,
           body: bodyStr,
-          signal: controller.signal,
+          timeoutMs,
+          signal,
         });
-        const text = await res.text();
+        const text = res.text();
         let parsedJson: unknown = undefined;
         try {
           parsedJson = JSON.parse(text);
@@ -113,9 +111,6 @@ export async function executeAutomationNode(
         };
       } catch (err) {
         return { ok: false, output: null, error: err instanceof Error ? err.message : String(err) };
-      } finally {
-        clearTimeout(timer);
-        signal?.removeEventListener('abort', onAbort);
       }
     }
 

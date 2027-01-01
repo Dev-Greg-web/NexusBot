@@ -1,22 +1,12 @@
+import { redactSecrets } from '../../shared/security/secretRedaction.ts';
+
 const SENSITIVE_KEY_PATTERN =
   /pass(word|wd)?|secret|token|api[-_]?key|auth(orization)?|cookie|session[-_]?id|pin|otp|cvv|credential|private[-_]?key/i;
-
-const SECRET_VALUE_PATTERNS: RegExp[] = [
-  /sk-[A-Za-z0-9_-]{12,}/g,
-  /Bearer\s+[A-Za-z0-9._~+/=-]+/gi,
-  /ghp_[A-Za-z0-9]{20,}/g,
-  /AIza[0-9A-Za-z_-]{20,}/g,
-  /xox[baprs]-[0-9A-Za-z-]+/g,
-];
 
 const TEXT_REDACTED_TOOLS = new Set(['computer_type', 'computer_set_value']);
 
 function redactStringSecrets(value: string): string {
-  let result = value;
-  for (const pattern of SECRET_VALUE_PATTERNS) {
-    result = result.replace(pattern, '[REDACTED]');
-  }
-  return result;
+  return redactSecrets(value);
 }
 
 function redactValue(value: unknown, parentTool: string | null, depth: number): unknown {

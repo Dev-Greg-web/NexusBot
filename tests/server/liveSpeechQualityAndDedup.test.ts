@@ -64,8 +64,9 @@ describe('NEXUS Live speech quality, Edge Neural default & dedup', () => {
   it('guards tinyasr SPEAKING mode against echo leak and formats Windows TTS badge', () => {
     const audioJs = readFileSync(path.resolve(process.cwd(), 'apps/desktop/liveAudioEngine.js'), 'utf8');
     const viewJs = readFileSync(path.resolve(process.cwd(), 'apps/desktop/liveViewHelpers.js'), 'utf8');
-    expect(audioJs).toContain("if (st.mode === 'SPEAKING') return;");
-    expect(audioJs).toContain('const VAD_LEVEL = 0.11');
+    expect(audioJs).toContain("if (st.mode === 'SPEAKING' && !vadSpeaking)");
+    expect(audioJs).toContain('if (rawRms >= 0.022)');
+    expect(audioJs).toContain('if (bargeFrames >= 3)');
     expect(audioJs).toContain('preRoll');
     expect(viewJs).toContain('Windows TTS');
   });

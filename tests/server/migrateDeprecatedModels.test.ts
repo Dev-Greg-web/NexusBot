@@ -29,10 +29,10 @@ describe('migrateDeprecatedModels', () => {
     migrateDeprecatedModels(db);
 
     const cfg = db.prepare(`SELECT primary_model_id FROM agent_configs WHERE agent_id = 'a1'`).get() as { primary_model_id: string };
-    expect(cfg.primary_model_id).toBe('gemini-4-hydrogen');
+    expect(cfg.primary_model_id).toBe('gemini-helium');
 
     const wf = db.prepare(`SELECT graph_json FROM workflow_templates WHERE id = 'wf1'`).get() as { graph_json: string };
-    expect(wf.graph_json).toContain('gemini-4-hydrogen');
+    expect(wf.graph_json).toContain('gemini-helium');
     expect(wf.graph_json).not.toContain('gemini-2.5');
 
     const cds = db.prepare(`SELECT * FROM router_cooldowns WHERE model_key LIKE '%qwen3.8%'`).all();

@@ -1,6 +1,6 @@
 import { killSwitch } from '../../shared/security/killSwitch.ts';
-import { runGroqLiveTurn } from './groqLiveBrain.ts';
 import { routeLiveBrainTurn } from './liveBrainRouter.ts';
+import { runLiveToolBrain } from './liveToolBrain.ts';
 import { buildLiveContextBlock, redactCredentialsForTranscript, updateLiveContextFromTool } from './liveContextState.ts';
 import { evaluateLiveModelAccess } from './liveCostPolicy.ts';
 import { tryExecuteFastLiveIntent } from './liveFastIntent.ts';
@@ -38,7 +38,11 @@ export async function processVoiceUtterance(input: LiveVoiceReplyHandlerInput): 
 
   const fast = await tryExecuteFastLiveIntent(text);
   if (input.signal?.aborted) return undefined;
-  if (fast) {
+  let offlineErrorContext: string | undefined;
+  if (fast && (!fast.ok && fast.retriableByAi)) {
+    const reason = fast.spoken.replace(/^Błąd:\s*/i, '').trim();
+    offlineErrorContext = `[Próba offline: ${fast.attemptedAction ?? fast.toolName} → Błąd: ${reason}]`;
+  } else if (fast) {
     updateLiveContextFromTool(fast.toolName, fast.args, { ok: fast.ok });
     const cleanSpoken = sanitizeSpeechText(fast.spoken) || fast.spoken;
     broadcast({ type: 'status.detail', mode: 'EXECUTING', detail: `Wykonuję: ${cleanSpoken}` });
@@ -65,9 +69,6 @@ export async function processVoiceUtterance(input: LiveVoiceReplyHandlerInput): 
     role: entry.role === 'assistant' ? 'assistant' as const : 'user' as const,
     content: entry.text.replace(/\nWidoczne elementy:[\s\S]*$/i, '').trim(),
   }));
-  if (history.length > 0 && history[history.length - 1].role === 'user' && safeDisplayText !== text) {
-    history[history.length - 1] = { role: 'user', content: text };
-  }
   const ctxBlock = buildLiveContextBlock();
   const messages = [{ role: 'system' as const, content: ctxBlock ? `${VOICE_SYSTEM_PROMPT}\n${ctxBlock}` : VOICE_SYSTEM_PROMPT }, ...history];
   console.info('[nexus-live] voice_utterance_created', JSON.stringify({ turnId, chars: safeDisplayText.length, source }));
@@ -94,18 +95,21 @@ export async function processVoiceUtterance(input: LiveVoiceReplyHandlerInput): 
         lastCleanTtsLen = clean.length;
       }
     };
-    const groqAccess = evaluateLiveModelAccess({
-      config: snap.config, modelId: 'openai/gpt-oss-120b', provider: 'groq',
+    const toolAccess = evaluateLiveModelAccess({
+      config: snap.config, modelId: 'gemini-helium', provider: 'gemini',
       pricingInput: 0, pricingOutput: 0, isFree: true, currentSessionSpendUsd: snap.estimatedSpendUsd,
     });
-    if (!input.routeTurn && groqAccess.allowed) {
-      const groqRes = await runGroqLiveTurn({
+    if (!input.routeTurn && toolAccess.allowed) {
+      const toolRes = await runLiveToolBrain({
         messages, temperature: liveAgent.aiConfig.params.temperature, maxTokens: 1024,
-        signal: turn.signal, sessionManager: manager,
+        signal: turn.signal, sessionManager: manager, offlineErrorContext,
         onDelta: (delta) => {
           chunks++; rawStream += delta;
           broadcast({ type: 'assistant.delta', text: stripHiddenLiveTags(rawStream), replace: true });
           pushCleanToStreamer(rawStream);
+        },
+        onToolStart: () => {
+          pipeline?.extendThinkingWatchdog(25_000);
         },
         onToolExecuted: (info) => {
           const uiText = info.name === 'browser_read_page' ? 'Przeanalizowano stronę' : info.summary.replace(/\nWidoczne elementy:[\s\S]*$/i, '').trim();
@@ -113,10 +117,11 @@ export async function processVoiceUtterance(input: LiveVoiceReplyHandlerInput): 
           broadcast({ type: 'transcript', entry: manager.addTranscript({ role: 'system', source: 'tool', text: uiText, final: true }) });
         },
       });
-      if (groqRes.ok) {
+      if (toolRes.ok) {
         usedGroq = true;
-        manager.recordModelUsage({ provider: 'openrouter', model: `groq/${groqRes.modelId}`, usage: groqRes.usage, processingMs: Date.now() - startedAt });
-        result = { ok: true, provider: 'openrouter', modelId: `groq/${groqRes.modelId}`, text: groqRes.text, estimatedSpendUsd: manager.getSnapshot().estimatedSpendUsd };
+        const fullModel = `${toolRes.provider}/${toolRes.modelId}`;
+        manager.recordModelUsage({ provider: toolRes.provider, model: fullModel, usage: toolRes.usage, processingMs: Date.now() - startedAt });
+        result = { ok: true, provider: toolRes.provider, modelId: fullModel, text: toolRes.text, estimatedSpendUsd: manager.getSnapshot().estimatedSpendUsd };
       }
     }
 

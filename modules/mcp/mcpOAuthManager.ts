@@ -1,4 +1,6 @@
 import crypto from 'node:crypto';
+import { fetchPublicHttp } from '../browser/ssrfFetch.ts';
+import { assertPublicHttpUrl } from '../browser/ssrfGuard.ts';
 import {
   deleteConnectorSecrets,
   getConnectorSecret,
@@ -105,25 +107,30 @@ export function listCustomMcpServers(): CustomMcpRecord[] {
   }
 }
 
-export function addCustomMcpServer(input: {
+export async function addCustomMcpServer(input: {
   name: string;
   mcpServerUrl: string;
   authorizationEndpoint?: string;
   tokenEndpoint?: string;
-}): CustomMcpRecord {
+}): Promise<CustomMcpRecord> {
   const url = input.mcpServerUrl.trim();
   const parsed = new URL(url);
   if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
     throw new Error('URL serwera MCP musi zaczynać się od http:// lub https://');
   }
+  await assertPublicHttpUrl(url);
+  const authEp = input.authorizationEndpoint?.trim() || undefined;
+  const tokenEp = input.tokenEndpoint?.trim() || undefined;
+  if (authEp) await assertPublicHttpUrl(authEp);
+  if (tokenEp) await assertPublicHttpUrl(tokenEp);
   const existing = listCustomMcpServers();
   const id = `mcp-${crypto.createHash('sha256').update(url).digest('hex').slice(0, 8)}`;
   const record: CustomMcpRecord = {
     id,
     name: input.name.trim() || parsed.hostname,
     mcpServerUrl: url,
-    authorizationEndpoint: input.authorizationEndpoint?.trim() || undefined,
-    tokenEndpoint: input.tokenEndpoint?.trim() || undefined,
+    authorizationEndpoint: authEp,
+    tokenEndpoint: tokenEp,
   };
   const next = [...existing.filter((item) => item.id !== id), record];
   setConnectorSecret(CUSTOM_REGISTRY_KEY, 'servers', JSON.stringify(next));
@@ -236,13 +243,15 @@ export async function handleMcpOAuthCallback(state: string, code: string): Promi
       code_verifier: flow.codeVerifier,
     });
     if (flow.clientSecret) body.set('client_secret', flow.clientSecret);
-    const res = await fetch(flow.tokenEndpoint, {
+    const res = await fetchPublicHttp(flow.tokenEndpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
       body: body.toString(),
-      signal: AbortSignal.timeout(10_000),
+      timeoutMs: 10_000,
     });
-    const data = (await res.json().catch(() => ({}))) as {
+    const data = (() => {
+      try { return res.json(); } catch { return {}; }
+    })() as {
       access_token?: string;
       refresh_token?: string;
       expires_in?: number;

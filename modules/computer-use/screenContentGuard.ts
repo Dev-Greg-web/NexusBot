@@ -7,6 +7,7 @@ export const UNTRUSTED_SCREEN_TOOLS = new Set([
   'os_focus_window',
   'uia_inspect_window',
   'uia_action',
+  'connector_ai_prepare',
 ]);
 
 export function wrapUntrustedScreenContent(toolName: string, rawText: string): string {

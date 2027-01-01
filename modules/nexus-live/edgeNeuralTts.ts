@@ -4,6 +4,17 @@ import { sanitizeSpeechText } from './speechTextSanitizer.ts';
 import type { TtsSpeakResult } from './voiceTypes.ts';
 
 export const DEFAULT_EDGE_VOICE = 'pl-PL-ZofiaNeural';
+const EDGE_TTS_CACHE_MAX = 40;
+const EDGE_TTS_CACHE_MAX_CHARS = 90;
+const edgeTtsAudioCache = new Map<string, Buffer>();
+
+export function clearEdgeTtsCache(): void {
+  edgeTtsAudioCache.clear();
+}
+
+export function getEdgeTtsCacheSize(): number {
+  return edgeTtsAudioCache.size;
+}
 
 export const EDGE_VOICE_OPTIONS = [
   { id: 'pl-PL-ZofiaNeural', label: 'Zofia (PL, naturalny)', lang: 'pl' },
@@ -23,6 +34,7 @@ export interface EdgeNeuralTtsOptions {
   sendAudio: (payload: { playbackId: string; mimeType: string; dataBase64: string }) => boolean;
   sendStop: () => void;
   fallbackTts?: TtsSpeakerLike;
+  synthesize?: (voice: string, text: string) => Promise<Buffer>;
 }
 
 export class EdgeNeuralTts {
@@ -30,6 +42,7 @@ export class EdgeNeuralTts {
   private readonly sendAudio: EdgeNeuralTtsOptions['sendAudio'];
   private readonly sendStop: EdgeNeuralTtsOptions['sendStop'];
   private readonly fallback: TtsSpeakerLike | null;
+  private readonly synthesizeFn: (voice: string, text: string) => Promise<Buffer>;
   private activePlaybackId: string | null = null;
   private resolvePlayback: ((interrupted: boolean) => void) | null = null;
   private lastUsedEngine: 'edge' | 'piper' | 'windows' = 'edge';
@@ -39,6 +52,16 @@ export class EdgeNeuralTts {
     this.sendAudio = opts.sendAudio;
     this.sendStop = opts.sendStop;
     this.fallback = opts.fallbackTts ?? null;
+    this.synthesizeFn = opts.synthesize ?? (async (voice, text) => {
+      const tts = new MsEdgeTTS();
+      await tts.setMetadata(voice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+      const { audioStream } = tts.toStream(text);
+      const chunks: Buffer[] = [];
+      for await (const chunk of audioStream) {
+        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+      }
+      return Buffer.concat(chunks);
+    });
   }
 
   private normalizeVoice(voice?: string): string {
@@ -97,19 +120,30 @@ export class EdgeNeuralTts {
 
     const startedAt = performance.now();
     try {
-      const tts = new MsEdgeTTS();
-      await tts.setMetadata(voice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
-      const { audioStream } = tts.toStream(clean);
-      const chunks: Buffer[] = [];
-      for await (const chunk of audioStream) {
-        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+      const cacheEligible = clean.length <= EDGE_TTS_CACHE_MAX_CHARS;
+      const cacheKey = `${voice}|${clean}`;
+      let mp3: Buffer;
+      let cacheHit = false;
+      if (cacheEligible && edgeTtsAudioCache.has(cacheKey)) {
+        mp3 = edgeTtsAudioCache.get(cacheKey)!;
+        edgeTtsAudioCache.delete(cacheKey);
+        edgeTtsAudioCache.set(cacheKey, mp3);
+        cacheHit = true;
+      } else {
+        mp3 = await this.synthesizeFn(voice, clean);
+        if (mp3.length < 100) throw new Error('Empty MP3 from Edge TTS');
+        if (cacheEligible) {
+          if (edgeTtsAudioCache.size >= EDGE_TTS_CACHE_MAX) {
+            const oldestKey = edgeTtsAudioCache.keys().next().value;
+            if (oldestKey !== undefined) edgeTtsAudioCache.delete(oldestKey);
+          }
+          edgeTtsAudioCache.set(cacheKey, mp3);
+        }
       }
-      const mp3 = Buffer.concat(chunks);
-      if (mp3.length < 100) throw new Error('Empty MP3 from Edge TTS');
 
       const playbackId = `tts-${crypto.randomUUID().slice(0, 8)}`;
-      const latencyMs = Math.round(performance.now() - startedAt);
-      console.info('[nexus-live] edge_tts_synthesized', JSON.stringify({ voice, bytes: mp3.length, latencyMs }));
+      const latencyMs = cacheHit ? 0 : Math.round(performance.now() - startedAt);
+      console.info('[nexus-live] edge_tts_synthesized', JSON.stringify({ voice, bytes: mp3.length, latencyMs, cacheHit }));
       const sent = this.sendAudio({
         playbackId,
         mimeType: 'audio/mpeg',

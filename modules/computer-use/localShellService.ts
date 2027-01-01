@@ -4,21 +4,17 @@ import os from 'node:os';
 import { isSecurityViolation } from './computerUsePermissions.ts';
 import type { ComputerToolResult, NormalizedComputerTool } from '../../shared/contracts/computerUseTypes.ts';
 import { killSwitch } from '../../shared/security/killSwitch.ts';
+import { buildSanitizedProcessEnv } from '../../shared/security/processEnv.ts';
 import { validateApprovedPath } from './localFileService.ts';
 import { killProcessTreeSafe } from './processSpawn.ts';
 
 const MAX_OUTPUT_CHARS = 16_000;
 const DEFAULT_TIMEOUT_MS = 30_000;
 const MAX_TIMEOUT_MS = 120_000;
-const STRIPPED_ENV_KEYS = ['GEMINI_API_KEY', 'OPENROUTER_API_KEY', 'GROQ_API_KEY', 'NEXUS_MASTER_KEY', 'ANTHROPIC_API_KEY', 'OPENAI_API_KEY'];
-const SHELL_SENSITIVE_BLOCK_PATTERN = /(?:-(?:encodedcommand|enc)\b|\.nexus-master\.key|\.nexus-secrets\.enc\.json|\.nexus-companion\.token|\bnexus\.db\b|(?:^|[\s"'\\/])\.env(?:\.|$|[\s"']))/i;
+export const SHELL_SENSITIVE_BLOCK_PATTERN = /(?:-(?:encodedcommand|enc)\b|\.nexus-master\.key|\.nexus-secrets\.enc\.json|\.nexus-companion\.token|\bnexus\.db\b|(?:^|[\s"'\\/])\.env(?:\.|$|[\s"']))/i;
 
 export function buildSanitizedShellEnv(): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = { ...process.env };
-  for (const key of STRIPPED_ENV_KEYS) {
-    delete env[key];
-  }
-  return env;
+  return buildSanitizedProcessEnv();
 }
 
 function killProcessTree(child: ReturnType<typeof spawn>): void {

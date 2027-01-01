@@ -104,13 +104,13 @@ describe('STT Confidence Gate (Blok A)', () => {
 });
 
 describe('Zero Dead Points, Preemption & Watchdogs (Blok B)', () => {
-  it('triggers voice barge-in at 0.06 RMS (2 frames) and preempts active THINKING turn immediately', async () => {
-    expect(BARGE_IN_RMS_THRESHOLD).toBe(0.06);
+  it('triggers voice barge-in at 0.022 RMS (3 frames) and preempts active THINKING turn immediately', async () => {
+    expect(BARGE_IN_RMS_THRESHOLD).toBe(0.022);
     let abortedFirst = false;
     const onInterruptThinking = vi.fn();
     const pipeline = new LiveVoicePipeline({
       allowVoiceBargeIn: true,
-      vadConfig: { hangoverMs: 150, minSpeechMs: 200 },
+      vadConfig: { hangoverMs: 150, minSpeechMs: 200, preRollMs: 520 },
       stt: {
         probe: () => ({ ready: true, binaryPath: 'b', modelPath: 'm' }),
         transcribe: async () => ({ ok: true, text: 'Cześć', language: 'pl', modelProcessingMs: 10, totalWaitMs: 10 }),
@@ -123,14 +123,18 @@ describe('Zero Dead Points, Preemption & Watchdogs (Blok B)', () => {
     });
 
     pipeline.pushPcm(makePcm(300, 0.25), 0);
-    await pipeline.flush(500).catch(() => {});
-    // Now turn is stuck in THINKING — send 2 frames with RMS ~0.07 (amplitude 0.1)
-    pipeline.pushPcm(makePcm(100, 0.1), 600);
-    pipeline.pushPcm(makePcm(100, 0.1), 700);
+    const flushPromise = pipeline.flush(500).catch(() => {});
+    await new Promise((r) => setTimeout(r, 20));
+    // Now turn is stuck in THINKING — send 3 frames with RMS ~0.028 (amplitude 0.04, simulates AEC ducking)
+    pipeline.pushPcm(makePcm(100, 0.04), 600);
+    pipeline.pushPcm(makePcm(100, 0.04), 700);
+    expect(abortedFirst).toBe(false);
+    pipeline.pushPcm(makePcm(100, 0.04), 800);
 
     expect(abortedFirst).toBe(true);
     expect(onInterruptThinking).toHaveBeenCalled();
     pipeline.stop();
+    await flushPromise;
   });
 
   it('watchdog resets stuck TRANSCRIBING state back to listening', async () => {

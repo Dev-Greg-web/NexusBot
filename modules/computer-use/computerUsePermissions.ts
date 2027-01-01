@@ -5,79 +5,8 @@ import type {
   NormalizedComputerTool,
 } from '../../shared/contracts/computerUseTypes.ts';
 
-interface ToolClassification {
-  requiredPermission: ComputerUsePermission;
-  mutating: boolean;
-  sensitive: boolean;
-}
-
-const OBSERVE_TOOLS = new Set([
-  'computer_screenshot',
-  'computer_ocr',
-  'computer_screeninfo',
-  'computer_read_screen',
-  'computer_find',
-  'computer_element_at',
-  'computer_read_table',
-  'computer_verify_state',
-  'computer_wait_element',
-  'computer_wait_window',
-  'computer_windows',
-  'computer_active_window',
-  'computer_cursor',
-  'computer_clipboard_get',
-  'computer_permissions',
-  'computer_wait',
-  'computer_browser_list',
-  'computer_browser_tree',
-  'computer_browser_descendants',
-]);
-
-const MOUSE_TOOLS = new Set([
-  'computer_click',
-  'computer_move',
-  'computer_mouse_move',
-  'computer_mouse_button',
-  'computer_drag',
-  'computer_polyline',
-  'computer_scroll',
-  'computer_invoke',
-  'computer_select',
-  'computer_select_text',
-  'computer_browser_click',
-]);
-
-const KEYBOARD_TOOLS = new Set([
-  'computer_type',
-  'computer_key',
-  'computer_key_down',
-  'computer_key_up',
-  'computer_set_value',
-  'computer_clipboard_set',
-]);
-
-const WINDOW_TOOLS = new Set([
-  'computer_focus',
-  'computer_window_set_frame',
-  'computer_close_window',
-  'computer_launch',
-  'computer_desktop',
-  'computer_browser_start',
-  'computer_browser_eval',
-  'computer_batch',
-  'computer_selftest',
-  'computer_bench',
-]);
-
-const SENSITIVE_TOOLS = new Set([
-  'computer_close_window',
-  'computer_launch',
-  'computer_desktop',
-  'computer_browser_eval',
-  'fs_delete',
-]);
-
-import { LOCAL_FS_CLASSIFICATION, LOCAL_SHELL_CLASSIFICATION, resolveToolSource } from './computerUseToolClassification.ts';
+import { classifyTool, resolveToolSource } from './computerUseToolClassification.ts';
+export { classifyTool };
 
 // Hard-blocked security violations in ALL modes (including FULL AUTONOMOUS)
 export const HARD_BLOCKED_SECURITY_PATTERN =
@@ -89,32 +18,6 @@ const CONSEQUENTIAL_INSTALLER_PATTERN =
 
 const CONSEQUENTIAL_FINANCIAL_PATTERN =
   /\b(checkout|place\s+order|complete\s+purchase|confirm\s+payment|wire\s+transfer)\b/i;
-
-export function classifyTool(toolName: string): ToolClassification {
-  if (toolName in LOCAL_FS_CLASSIFICATION) {
-    return LOCAL_FS_CLASSIFICATION[toolName];
-  }
-  if (toolName in LOCAL_SHELL_CLASSIFICATION) {
-    return LOCAL_SHELL_CLASSIFICATION[toolName];
-  }
-  if (OBSERVE_TOOLS.has(toolName)) {
-    return { requiredPermission: 'computer.observe', mutating: false, sensitive: false };
-  }
-  if (MOUSE_TOOLS.has(toolName)) {
-    return { requiredPermission: 'computer.mouse', mutating: true, sensitive: false };
-  }
-  if (KEYBOARD_TOOLS.has(toolName)) {
-    return { requiredPermission: 'computer.keyboard', mutating: true, sensitive: false };
-  }
-  if (WINDOW_TOOLS.has(toolName)) {
-    return {
-      requiredPermission: 'computer.windows',
-      mutating: true,
-      sensitive: SENSITIVE_TOOLS.has(toolName),
-    };
-  }
-  return { requiredPermission: 'computer.windows', mutating: true, sensitive: true };
-}
 
 export function isSecurityViolation(args: Record<string, unknown>): boolean {
   return HARD_BLOCKED_SECURITY_PATTERN.test(JSON.stringify(args));
@@ -174,6 +77,9 @@ export function hasAgentPermission(
   const scope = settings?.agentAuthScope ?? 'selected';
   const isOrchestrator = agent.id === 'nexus-orchestrator' || agent.isSystem === true || agent.role === 'system_orchestrator';
 
+  if (perm === 'computer.files.delete' || perm === 'computer.terminal') {
+    return agent.permissions?.[perm] === true;
+  }
   if (scope === 'orchestrator_only') {
     return isOrchestrator && agent.permissions?.[perm] === true;
   }

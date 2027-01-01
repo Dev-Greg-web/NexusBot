@@ -9,15 +9,17 @@ import { getRuntimeConfig, unavailableInCloudPayload } from '../../../shared/con
 import { handleIntegrationsRoutes } from './integrationsRoutes.ts';
 
 type SendJson = (res: ServerResponse, status: number, payload: unknown) => void;
+type ReadJsonBody = (req: IncomingMessage) => Promise<Record<string, unknown>>;
 
 export async function handleIntegrationsStatusRoutes(
   method: string,
   pathname: string,
-  _req: IncomingMessage,
+  req: IncomingMessage,
   res: ServerResponse,
+  readJsonBody: ReadJsonBody,
   sendJson: SendJson,
 ): Promise<boolean> {
-  if (await handleIntegrationsRoutes(method, pathname, _req, res, sendJson)) return true;
+  if (await handleIntegrationsRoutes(method, pathname, req, res, sendJson, readJsonBody)) return true;
   if (method !== 'GET' || (pathname !== '/api/integrations/media-status' && pathname !== '/api/mcp/status')) return false;
 
   if (getRuntimeConfig().isCloud) {

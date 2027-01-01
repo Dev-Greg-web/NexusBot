@@ -38,6 +38,8 @@ function hashText(input: string): string {
   return createHash('sha256').update(input).digest('hex').slice(0, 12);
 }
 
+import { fetchPublicHttp } from '../browser/ssrfFetch.ts';
+
 async function fetchTargetUrlSnapshot(url: string): Promise<{
   ok: boolean;
   status: number;
@@ -47,11 +49,9 @@ async function fetchTargetUrlSnapshot(url: string): Promise<{
   contentHash: string;
   error?: string;
 }> {
-  const controller = new AbortController();
-  const t = setTimeout(() => controller.abort(), 8000);
   try {
-    const res = await fetch(url, { method: 'GET', signal: controller.signal });
-    const body = await res.text();
+    const res = await fetchPublicHttp(url, { method: 'GET', timeoutMs: 8000, maxBodyBytes: 1024 * 1024 });
+    const body = res.text();
     const titleMatch = body.match(/<title[^>]*>([^<]{1,120})<\/title>/i);
     const title = titleMatch ? titleMatch[1].trim() : `HTTP ${res.status}`;
     const textExcerpt = redactMissionText(
@@ -71,8 +71,6 @@ async function fetchTargetUrlSnapshot(url: string): Promise<{
       ok: false, status: 0, bytes: 0, title: 'error', textExcerpt: '', contentHash: '',
       error: err instanceof Error ? err.message : 'błąd sieci',
     };
-  } finally {
-    clearTimeout(t);
   }
 }
 

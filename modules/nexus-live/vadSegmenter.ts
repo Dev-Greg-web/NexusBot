@@ -129,6 +129,18 @@ export class VadSegmenter {
     return { segments, speechActive: this.isSpeaking, speechStarted: false };
   }
 
+  bufferPreRoll(input: Buffer | Int16Array): void {
+    const pcm = toPcm16Buffer(input);
+    if (pcm.length < 2 || this.cfg.preRollMs <= 0) return;
+    const copy = Buffer.from(pcm);
+    this.preRollChunks.push(copy);
+    this.preRollBytes += copy.length;
+    while (this.preRollChunks.length > 1 && this.bytesToMs(this.preRollBytes) > this.cfg.preRollMs) {
+      const dropped = this.preRollChunks.shift()!;
+      this.preRollBytes -= dropped.length;
+    }
+  }
+
   /** Flushes any buffered speech immediately (if it meets `minSpeechMs`). */
   flush(nowMs = Date.now()): VadSegment | null {
     if (!this.isSpeaking || this.bufferedBytes === 0) {

@@ -3,6 +3,13 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const mockFetchPublicHttp = vi.hoisted(() => vi.fn());
+vi.mock('../../modules/browser/ssrfFetch.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../modules/browser/ssrfFetch.ts')>();
+  mockFetchPublicHttp.mockImplementation(actual.fetchPublicHttp);
+  return { ...actual, fetchPublicHttp: mockFetchPublicHttp };
+});
 import {
   generatePkcePair,
   getOAuthConnectionStatus,
@@ -83,11 +90,16 @@ describe('Etap 2: OAuth 2.1 PKCE, Custom OpenAI Endpoints & Check-scripts', () =
       expect(saved.maskedKey).not.toContain('deepseek-secret');
       expect(listCustomOpenAiEndpoints()).toHaveLength(1);
 
-      vi.stubGlobal('fetch', vi.fn(async () => ({
+      mockFetchPublicHttp.mockResolvedValueOnce({
         ok: true,
         status: 200,
-        json: async () => ({ data: [{ id: 'deepseek-chat' }, { id: 'deepseek-reasoner' }] }),
-      })));
+        statusText: 'OK',
+        url: 'https://api.deepseek.com/v1/models',
+        headers: {},
+        body: Buffer.from(JSON.stringify({ data: [{ id: 'deepseek-chat' }, { id: 'deepseek-reasoner' }] })),
+        text: () => JSON.stringify({ data: [{ id: 'deepseek-chat' }, { id: 'deepseek-reasoner' }] }),
+        json: () => ({ data: [{ id: 'deepseek-chat' }, { id: 'deepseek-reasoner' }] }),
+      });
       const disc = await discoverCustomModels('https://api.deepseek.com/v1', 'sk-test');
       expect(disc.ok).toBe(true);
       expect(disc.models).toEqual(['deepseek-chat', 'deepseek-reasoner']);
@@ -138,11 +150,17 @@ describe('Etap 2: OAuth 2.1 PKCE, Custom OpenAI Endpoints & Check-scripts', () =
     expect(ssrf.wakeAgent).toBe(false);
     expect(ssrf.error).toBe('SSRF_BLOCKED');
 
-    vi.stubGlobal('fetch', vi.fn(async () => ({
+    const statusPayload = JSON.stringify({ data: { version: '2.0.0' } });
+    mockFetchPublicHttp.mockResolvedValue({
       ok: true,
       status: 200,
-      text: async () => JSON.stringify({ data: { version: '2.0.0' } }),
-    })));
+      statusText: 'OK',
+      url: 'https://example.com/status.json',
+      headers: {},
+      body: Buffer.from(statusPayload),
+      text: () => statusPayload,
+      json: () => JSON.parse(statusPayload),
+    });
     const first = await runCheckScript({ mode: 'http_json', url: 'https://example.com/status.json', jsonPath: 'data.version' });
     expect(first.wakeAgent).toBe(true);
     expect(first.hash).toBeTruthy();

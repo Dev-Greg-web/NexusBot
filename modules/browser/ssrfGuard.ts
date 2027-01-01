@@ -285,3 +285,5 @@ export async function fetchPublicPageResponse(
     return { response: res, finalUrl: current.href, redirectCount };
   }
 }
+
+export { fetchPublicHttp, type FetchPublicHttpOptions, type FetchPublicHttpResult } from './ssrfFetch.ts';

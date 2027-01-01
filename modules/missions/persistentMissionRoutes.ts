@@ -1,7 +1,9 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { getPgRepos, isCloudPostgresActive } from '../../shared/database/cloud/cloudDatabase.ts';
 import { getDatabase } from '../../shared/database/db/connection.ts';
-import { killSwitch } from '../../shared/security/killSwitch.ts';
+import { getRuntimeConfig, unavailableInCloudPayload } from '../../shared/config/runtimeMode.ts';
+import { EMERGENCY_STOP_MESSAGE_PL, killSwitch } from '../../shared/security/killSwitch.ts';
+import { computerUseService } from '../computer-use/computerUseService.ts';
 import { buildMissionFinalReport, saveMissionReportToVault } from './persistentMissionAuditor.ts';
 import { normalizeExecutionMode, PersistentMissionRepo, type PersistentMissionRecord } from './persistentMissionRepo.ts';
 import { runMissionSingleTick } from './persistentMissionRunner.ts';
@@ -77,6 +79,20 @@ export async function handlePersistentMissionRoutes(
 
   if (method === 'POST' && pathname === '/api/missions/check-script/test') {
     const body = await readJsonBody(req);
+    if (body.mode === 'local_command') {
+      if (getRuntimeConfig().isCloud) {
+        sendJson(res, 503, unavailableInCloudPayload('local_command', 'Lokalne komendy check-script są niedostępne w trybie chmurowym.'));
+        return true;
+      }
+      if (killSwitch.isStopped()) {
+        sendJson(res, 423, { wakeAgent: false, error: EMERGENCY_STOP_MESSAGE_PL, errorCode: 'EMERGENCY_STOP_ACTIVE' });
+        return true;
+      }
+      if (computerUseService.getSettings().terminalEnabled !== true) {
+        sendJson(res, 403, { wakeAgent: false, error: 'Uprawnienie terminala jest wyłączone w ustawieniach Computer Use.', errorCode: 'TERMINAL_DISABLED' });
+        return true;
+      }
+    }
     const result = await runCheckScript(body as unknown as CheckScriptConfig, typeof body.prevHash === 'string' ? body.prevHash : null);
     sendJson(res, result.error === 'unavailable_in_cloud' ? 503 : 200, result);
     return true;

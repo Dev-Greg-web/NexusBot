@@ -6,6 +6,7 @@ import {
   setConnectorSecret,
   withVaultLock,
 } from '../../shared/security/secrets.ts';
+import { wrapUntrustedScreenContent } from '../computer-use/screenContentGuard.ts';
 import { assertPublicHttpUrl, fetchPublicPageResponse } from '../browser/ssrfGuard.ts';
 import { routeChatStream } from '../router/router.ts';
 import { ConnectorRepository } from './connectorRepo.ts';
@@ -59,7 +60,7 @@ export async function handleConnectorRoutes(
     if (urlMatch) {
       try {
         const fetched = await fetchPublicPageResponse(urlMatch[0], { timeoutMs: 8000, module: 'connector-installer' });
-        const pageSnippet = (await fetched.response.text()).slice(0, 6000);
+        const pageSnippet = wrapUntrustedScreenContent('connector_ai_prepare', (await fetched.response.text()).slice(0, 6000));
         let raw = '';
         await routeChatStream(
           {

@@ -12,6 +12,7 @@ import type { ChatMessage, StreamParams, StreamTrace } from './streamers.ts';
 
 const GROQ_BASE = 'https://api.groq.com/openai/v1';
 const CATALOG_CACHE_TTL_MS = 5 * 60 * 1000;
+const CATALOG_AUTH_COOLDOWN_MS = 10 * 60 * 1000;
 const NON_CHAT_MODEL_RE = /whisper|tts|playai|guard|prompt-guard|orpheus|embed/i;
 
 export const PREFERRED_GROQ_MODELS: readonly string[] = [
@@ -21,9 +22,13 @@ export const PREFERRED_GROQ_MODELS: readonly string[] = [
 ];
 
 let cachedModels: { at: number; models: CatalogModel[] } | null = null;
+let authCooldownUntil = 0;
+let authCooldownLogged = false;
 
 export function clearGroqModelsCache(): void {
   cachedModels = null;
+  authCooldownUntil = 0;
+  authCooldownLogged = false;
 }
 
 interface GroqModelRaw {
@@ -90,13 +95,27 @@ export async function fetchGroqModels(
   if (!options?.forceRefresh && cachedModels && Date.now() - cachedModels.at < CATALOG_CACHE_TTL_MS) {
     return cachedModels.models;
   }
+  if (!options?.forceRefresh && Date.now() < authCooldownUntil) {
+    throw new Error(mapGroqError(403));
+  }
   const cleanKey = apiKey.trim();
   if (!cleanKey) return [];
   const res = await fetchWithRetry(`${GROQ_BASE}/models`, {
     method: 'GET',
     headers: { Authorization: `Bearer ${cleanKey}` },
   }, { idempotent: true, maxRetries: 1, timeoutMs: 12_000, defaultBackoffMs: 400, module: 'groq-catalog', provider: 'groq' });
-  if (!res.ok) throw new Error(mapGroqError(res.status));
+  if (!res.ok) {
+    if (res.status === 401 || res.status === 403) {
+      authCooldownUntil = Date.now() + CATALOG_AUTH_COOLDOWN_MS;
+      if (!authCooldownLogged) {
+        authCooldownLogged = true;
+        console.warn(`[groq-catalog] Auth failed (HTTP ${res.status}); pausing catalog requests for 10 min.`);
+      }
+    }
+    throw new Error(mapGroqError(res.status));
+  }
+  authCooldownUntil = 0;
+  authCooldownLogged = false;
   const json = await safeParseJsonResponse<{ data?: GroqModelRaw[] }>(res, { module: 'groq-catalog', provider: 'groq' });
   const models: CatalogModel[] = (json.data ?? [])
     .filter((m): m is GroqModelRaw & { id: string } => Boolean(m.id) && m.active !== false && !NON_CHAT_MODEL_RE.test(m.id!))

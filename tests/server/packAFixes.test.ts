@@ -26,7 +26,7 @@ describe('Pack A — 5 critical production fixes', () => {
   });
 
   it('Gemini allowlist allows only Gemini 4, Lyria 3.5/4, Omni Flash, Nano Banana 3', () => {
-    expect(DEFAULT_ACTIVE_GEMINI_MODEL).toBe('gemini-4-hydrogen');
+    expect(DEFAULT_ACTIVE_GEMINI_MODEL).toBe('gemini-helium');
 
     for (const ok of [
       'gemini-4-hydrogen',

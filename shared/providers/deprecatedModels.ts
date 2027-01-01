@@ -1,6 +1,7 @@
-export const DEFAULT_ACTIVE_GEMINI_MODEL = 'gemini-4-hydrogen';
+export const DEFAULT_ACTIVE_GEMINI_MODEL = 'gemini-helium';
 
 export const GEMINI_4_FALLBACK_MODELS: readonly string[] = [
+  'gemini-helium',
   'gemini-4-hydrogen',
   'gemini-4-neon',
   'gemini-4-carbon',
@@ -18,6 +19,7 @@ const DEPRECATED_TEXT_RE =
   /\b(deprecated|discontinued|retired|shut\s*down|sunset|legacy|no longer supported|replaced by)\b/i;
 
 const GEMINI_ALLOWLIST_PATTERNS: RegExp[] = [
+  /^gemini-helium(?:$|[-_:@.])/i,
   /^gemini-4(?:$|[-_:@.])/i,
   /^lyria-(?:3\.5|4)(?:$|[-_:@.])/i,
   /omni.*flash/i,

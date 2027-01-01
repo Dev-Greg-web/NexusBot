@@ -50,7 +50,8 @@ function ensurePipeline(manager: LiveSessionManager, broadcast: (message: LiveWs
   });
 
   sharedPipeline = new LiveVoicePipeline({
-    vadConfig: { rmsThreshold: 0.045, hangoverMs: 820, minSpeechMs: 320, preRollMs: 384 },
+    vadConfig: { rmsThreshold: 0.018, hangoverMs: 820, minSpeechMs: 320, preRollMs: 520 },
+    postTtsCooldownMs: 220,
     allowVoiceBargeIn: true,
     onInterruptThinking: () => { activeManager?.abortActiveTurn('user_voice_interrupt'); },
     voiceLock: {

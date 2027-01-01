@@ -1,10 +1,11 @@
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { CHROME_CDP_PORT, CHROME_CDP_URL, CHROME_PROFILE_DIR, openChromeSession } from '../computer-use/chromeSession.ts';
 import { wrapUntrustedScreenContent } from '../computer-use/screenContentGuard.ts';
 import { assertPublicHttpUrl } from '../browser/ssrfGuard.ts';
 import { killSwitch } from '../../shared/security/killSwitch.ts';
+import { closeChromeWindowVerifiedHelper } from './cdpCloseHelper.ts';
+import { buildClickTextScript, READ_PAGE_SCRIPT } from './cdpDomScripts.ts';
 import { controlBrowserMedia, searchYouTubeWithResults, selectYouTubeResult, type CdpPageLike } from './cdpYoutubeActions.ts';
 import { fillBrowserCredentials } from './cdpAuthLogin.ts';
 
@@ -94,25 +95,6 @@ async function getAllPages(): Promise<CdpPage[]> {
   return ctx ? ctx.pages() : [];
 }
 
-const READ_PAGE_SCRIPT = `(function() {
-  var items = [];
-  var seen = {};
-  var skipRe = /^(arrow_drop_down|arrow_drop_up|more_vert|more_horiz|menu|close|search|add|edit|delete|settings|home|help|share|star|check|chevron_left|chevron_right|expand_more|expand_less)$/i;
-  var els = document.querySelectorAll('h1, h2, h3, button, a, [role="link"], [role="button"], [role="listitem"], [role="article"], mat-card, [tabindex="0"]');
-  for (var i = 0; i < els.length; i++) {
-    var el = els[i];
-    var raw = (el.textContent || el.getAttribute('aria-label') || '').trim().replace(/\\s+/g, ' ');
-    if (!raw || raw.length > 120) continue;
-    if (/^Google (Account:|apps$)/i.test(raw) || skipRe.test(raw)) continue;
-    var key = raw.toLowerCase();
-    if (seen[key]) continue;
-    seen[key] = true;
-    items.push(el.tagName.toLowerCase() + ': ' + raw);
-    if (items.join('\\n').length > 3400) break;
-  }
-  return items.join('\\n').slice(0, 3500);
-})()`;
-
 async function waitForSpaAndSnapshot(page: CdpPage): Promise<string> {
   if (page.waitForLoadState) {
     await page.waitForLoadState('networkidle', { timeout: 2500 }).catch(() => {});
@@ -126,72 +108,16 @@ async function waitForSpaAndSnapshot(page: CdpPage): Promise<string> {
   return snapshot ? wrapUntrustedScreenContent('browser_read_dom', snapshot) : '';
 }
 
-function countVisibleChromeWindows(): number {
-  if (process.platform !== 'win32') return 0;
-  const res = spawnSync(
-    'powershell.exe',
-    ['-NoProfile', '-NonInteractive', '-Command', '@(Get-Process -Name chrome -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 }).Count'],
-    { encoding: 'utf8', windowsHide: true, timeout: 4000 },
-  );
-  const n = Number((res.stdout || '').trim());
-  return Number.isFinite(n) ? n : 0;
-}
-
 async function closeChromeWindowVerified(): Promise<{ ok: boolean; summary: string }> {
-  const initialWindows = countVisibleChromeWindows();
-  let hadCdp = false;
-  try {
-    const browser = cachedBrowser && cachedBrowser.isConnected() ? cachedBrowser : null;
-    cachedBrowser = null;
-    lastActivePage = null;
-    const targetBrowser = browser ?? (await (async () => {
-      const ep = await resolveCdpEndpoint(400);
-      if (!ep) return null;
+  return closeChromeWindowVerifiedHelper({
+    getConnectedBrowser: () => (cachedBrowser && cachedBrowser.isConnected() ? cachedBrowser : null),
+    clearCache: () => { cachedBrowser = null; lastActivePage = null; },
+    resolveEndpoint: resolveCdpEndpoint,
+    connectOverCdp: async (ep) => {
       const pw = await import('playwright');
       return (await pw.chromium.connectOverCDP(ep)) as unknown as CdpBrowser;
-    })());
-    if (targetBrowser) {
-      hadCdp = true;
-      if (targetBrowser.newBrowserCDPSession) {
-        const cdp = await targetBrowser.newBrowserCDPSession();
-        await cdp.send('Browser.close').catch(() => {});
-      }
-      if (targetBrowser.close) await targetBrowser.close().catch(() => {});
-    }
-  } catch {
-    cachedBrowser = null;
-    lastActivePage = null;
-  }
-
-  if (!hadCdp && initialWindows === 0) {
-    return { ok: true, summary: 'Przeglądarka Chrome jest już zamknięta.' };
-  }
-
-  await new Promise((r) => setTimeout(r, 450));
-  const stillCdp = Boolean(await resolveCdpEndpoint(250));
-  const remainingWindows = countVisibleChromeWindows();
-
-  if (process.platform === 'win32' && (stillCdp || remainingWindows > 0)) {
-    const ps = [
-      '$dir = $env:NEXUS_CHROME_DIR; $port = $env:NEXUS_CHROME_PORT',
-      '$cdpProcs = @(Get-CimInstance Win32_Process -Filter "Name=\'chrome.exe\'" -ErrorAction SilentlyContinue | Where-Object { ($dir -and $_.CommandLine -like "*$dir*") -or ($port -and $_.CommandLine -like "*--remote-debugging-port=$port*") })',
-      'if ($cdpProcs.Count -gt 0) { $cdpProcs | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue } }',
-      'else { $wins = @(Get-Process -Name chrome -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 }); $wins | ForEach-Object { $_.CloseMainWindow() | Out-Null }; Start-Sleep -Milliseconds 700 }',
-    ].join('; ');
-    spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], {
-      env: { ...process.env, NEXUS_CHROME_DIR: CHROME_PROFILE_DIR, NEXUS_CHROME_PORT: String(CHROME_CDP_PORT) },
-      windowsHide: true,
-      timeout: 6000,
-    });
-    await new Promise((r) => setTimeout(r, 350));
-  }
-
-  const afterCdp = Boolean(await resolveCdpEndpoint(250));
-  const afterWindows = countVisibleChromeWindows();
-  if (!afterCdp && (afterWindows === 0 || (hadCdp && afterWindows < initialWindows))) {
-    return { ok: true, summary: 'Zamknięto przeglądarkę Chrome.' };
-  }
-  return { ok: false, summary: 'Nie udało się zamknąć przeglądarki Chrome — okno nadal jest otwarte.' };
+    },
+  });
 }
 
 export async function cdpBrowserAction(
@@ -264,31 +190,7 @@ export async function cdpBrowserAction(
           ...(active ? [active] : []),
           ...[...pages].reverse().filter((p) => p !== active && !/^(chrome|about):/i.test(p.url())),
         ];
-        const script = `(function(queryRaw) {
-          var q = String(queryRaw || '').toLowerCase().replace(/[\\s\\u00a0]+/g, '');
-          if (!q) return null;
-          var els = document.querySelectorAll('h1, h2, h3, a, button, span, div, mat-card, [role="link"], [role="button"], [aria-label]');
-          var bestExact = null, bestPartial = null;
-          for (var i = 0; i < els.length; i++) {
-            var el = els[i], rect = el.getBoundingClientRect();
-            if (rect.width <= 0 || rect.height <= 0) continue;
-            var st = window.getComputedStyle(el);
-            if (st.visibility === 'hidden' || st.display === 'none' || Number(st.opacity) === 0) continue;
-            var rawText = (el.textContent || el.getAttribute('aria-label') || '').trim().replace(/\\s+/g, ' ');
-            if (!rawText || rawText.length > 200) continue;
-            var nt = rawText.toLowerCase().replace(/[\\s\\u00a0]+/g, '');
-            var aria = (el.getAttribute('aria-label') || '').toLowerCase().replace(/[\\s\\u00a0]+/g, '');
-            var area = rect.width * rect.height;
-            if (nt === q || aria === q) { if (!bestExact || area < bestExact.area) bestExact = { el: el, area: area, label: rawText }; }
-            else if (nt.indexOf(q) !== -1 || (aria && aria.indexOf(q) !== -1)) { if (!bestPartial || area < bestPartial.area) bestPartial = { el: el, area: area, label: rawText }; }
-          }
-          var chosen = bestExact || bestPartial;
-          if (!chosen) return null;
-          chosen.el.scrollIntoView({ block: 'center', behavior: 'instant' });
-          var r = chosen.el.getBoundingClientRect();
-          var anchor = chosen.el.closest ? chosen.el.closest('a[href]') : null;
-          return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2), label: chosen.label.slice(0, 80), href: anchor ? anchor.href : null };
-        })(${JSON.stringify(text)})`;
+        const script = buildClickTextScript(text);
         const deadline = Date.now() + 1500;
         do {
           for (const p of targetPages) {

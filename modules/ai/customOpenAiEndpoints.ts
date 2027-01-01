@@ -2,6 +2,8 @@ import crypto from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { getRuntimeConfig, unavailableInCloudPayload } from '../../shared/config/runtimeMode.ts';
+import { fetchPublicHttp } from '../browser/ssrfFetch.ts';
+import { assertPublicHttpUrl } from '../browser/ssrfGuard.ts';
 import { deleteConnectorSecrets, getConnectorSecret, setConnectorSecret } from '../../shared/security/secrets.ts';
 import { writeFileAtomicSyncWithRetry } from '../../shared/utils/atomicWrite.ts';
 
@@ -136,9 +138,17 @@ export async function discoverCustomModels(
   try {
     const headers: Record<string, string> = { Accept: 'application/json' };
     if (apiKey?.trim()) headers.Authorization = `Bearer ${apiKey.trim()}`;
-    const res = await fetch(target, { headers, signal: AbortSignal.timeout(timeoutMs) });
+    if (getRuntimeConfig().isCloud) {
+      await assertPublicHttpUrl(target);
+    }
+    const res = await fetchPublicHttp(target, {
+      method: 'GET',
+      headers,
+      timeoutMs,
+      allowLoopbackInLocal: !getRuntimeConfig().isCloud,
+    });
     if (!res.ok) return { ok: false, models: [], error: `HTTP ${res.status} z ${target}` };
-    const data = (await res.json()) as { data?: Array<{ id?: string }>; models?: Array<{ name?: string; id?: string }> };
+    const data = res.json<{ data?: Array<{ id?: string }>; models?: Array<{ name?: string; id?: string }> }>();
     const fromData = Array.isArray(data.data) ? data.data.map((m) => String(m.id ?? '').trim()).filter(Boolean) : [];
     const fromModels = Array.isArray(data.models) ? data.models.map((m) => String(m.id ?? m.name ?? '').trim()).filter(Boolean) : [];
     const models = [...new Set([...fromData, ...fromModels])];

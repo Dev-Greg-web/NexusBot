@@ -217,17 +217,34 @@ export async function createShadowCheckpoint(workspaceDir: string, taskId: strin
   }
 }
 
-export async function rollbackToCheckpoint(workspaceDir: string, checkpointHash: string): Promise<boolean> {
-  const hash = checkpointHash.trim();
-  if (!COMMIT_HASH_RE.test(hash)) return false;
-  try {
-    const { stdout: insideTree } = await runGit(workspaceDir, ['rev-parse', '--is-inside-work-tree'], 5_000);
-    if (insideTree.trim() !== 'true') return false;
+import { randomUUID } from 'node:crypto';
+import { copyFile, unlink } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 
-    await runGit(workspaceDir, ['reset', '--hard', hash], 15_000);
-    await runGit(workspaceDir, ['clean', '-fd'], 15_000);
+export async function backupSingleFile(filePath: string): Promise<string | null> {
+  try {
+    const resolved = path.resolve(filePath);
+    const backupPath = path.join(os.tmpdir(), `nexus-backup-${randomUUID()}-${path.basename(resolved)}`);
+    await copyFile(resolved, backupPath);
+    return backupPath;
+  } catch {
+    return null;
+  }
+}
+
+export async function restoreSingleFile(backupPath: string, filePath: string): Promise<boolean> {
+  try {
+    await copyFile(backupPath, path.resolve(filePath));
     return true;
   } catch {
     return false;
+  } finally {
+    await unlink(backupPath).catch(() => {});
   }
+}
+
+export async function rollbackToCheckpoint(_workspaceDir: string, _checkpointHash: string): Promise<boolean> {
+  // Destructive `git reset --hard` / `git clean -fd` rollback is disabled to protect user files.
+  return false;
 }

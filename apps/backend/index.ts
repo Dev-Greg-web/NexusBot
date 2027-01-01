@@ -10,6 +10,7 @@ import { SqliteUsageRepository } from '../../shared/database/repositories/sqlite
 import { createObjectStorage } from '../../shared/storage/objectStorage.ts';
 import { applyCloudCors, authorizeCloudRequest, issueCloudSession, revokeCloudSession, verifyCloudAdminPassword } from '../../shared/security/cloudAuth.ts';
 import { getOrCreateCompanionToken } from '../../shared/security/companionAuth.ts';
+import { redactSecrets } from '../../shared/security/secretRedaction.ts';
 import { authorizeReadRequest, authorizeStateChangingRequest, issueLocalSession, revokeLocalSession } from '../../shared/security/sessionAuth.ts';
 import { ensureStarterBots } from '../../modules/agents/starterBots.ts';
 import { computerUseService } from '../../modules/computer-use/computerUseService.ts';
@@ -42,6 +43,7 @@ import { handleChat } from './routes/chatRoute.ts';
 import { handleCompanionRoutes } from './routes/companionRoutes.ts';
 import { handleComputerUseRoutes } from './routes/computerUseRoutes.ts';
 import { handleDurableRoutes } from './routes/durableRoutes.ts';
+import { handleIntegrationsRoutes } from './routes/integrationsRoutes.ts';
 import { handleIntegrationsStatusRoutes } from './routes/integrationsStatusRoutes.ts';
 import { handleKeyRoutes } from './routes/keyRoutes.ts';
 import { handleMemoryRoutes } from './routes/memoryRoutes.ts';
@@ -53,84 +55,41 @@ import { handleSkillRoutes } from './routes/skillRoutes.ts';
 import { handleSystemDialogRoutes } from './routes/systemDialogRoutes.ts';
 import { handleTaskRoutes } from './routes/taskRoutes.ts';
 import { buildExtendedUsageSummary } from './routes/usageSummaryHelper.ts';
+import {
+  createLoginRateLimiter,
+  getClientIp,
+  HttpBodyError,
+  isAllowedLocalRequest,
+  readJsonBody,
+  sendJson,
+} from './httpSecurity.ts';
 import { attachGracefulShutdown, startBackendRuntime } from './serverLifecycle.ts';
 import { tryServeStaticFrontend } from './staticAssets.ts';
 
-const MAX_BODY_BYTES = 8 * 1024 * 1024;
-const ALLOWED_LOCAL_HOST_RE = /^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/i;
 const STATE_CHANGING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
-
-class HttpBodyError extends Error {
-  readonly status: number;
-  constructor(message: string, status: number) {
-    super(message);
-    this.status = status;
-  }
-}
-
-function isAllowedLocalRequest(req: IncomingMessage): { ok: true } | { ok: false; error: string } {
-  const host = Array.isArray(req.headers.host) ? req.headers.host[0] : req.headers.host;
-  if (host && !ALLOWED_LOCAL_HOST_RE.test(host.trim())) return { ok: false, error: 'Invalid Host header.' };
-  const origin = Array.isArray(req.headers.origin) ? req.headers.origin[0] : req.headers.origin;
-  const allowed = new Set(getRuntimeConfig().allowedOrigins);
-  if (origin && !allowed.has(origin.trim().replace(/\/+$/, ''))) return { ok: false, error: 'Cross-origin request blocked.' };
-  const fetchSite = Array.isArray(req.headers['sec-fetch-site']) ? req.headers['sec-fetch-site'][0] : req.headers['sec-fetch-site'];
-  if (fetchSite && fetchSite.trim().toLowerCase() === 'cross-site') return { ok: false, error: 'Cross-site request blocked.' };
-  return { ok: true };
-}
-
-function sendJson(res: ServerResponse, status: number, payload: unknown): void {
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
-  res.end(JSON.stringify(payload));
-}
-
-async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
-  return new Promise((resolve, reject) => {
-    let total = 0;
-    const chunks: Buffer[] = [];
-    req.on('data', (chunk: Buffer) => {
-      total += chunk.length;
-      if (total > MAX_BODY_BYTES) { reject(new HttpBodyError('Request body too large', 413)); req.destroy(); return; }
-      chunks.push(chunk);
-    });
-    req.on('end', () => {
-      const raw = Buffer.concat(chunks).toString('utf8').trim();
-      if (!raw) { resolve({}); return; }
-      const ct = (Array.isArray(req.headers['content-type']) ? req.headers['content-type'][0] : req.headers['content-type']) ?? '';
-      if (!ct.toLowerCase().includes('application/json')) { reject(new HttpBodyError('Content-Type must be application/json', 415)); return; }
-      try {
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) resolve(parsed as Record<string, unknown>);
-        else reject(new HttpBodyError('Expected JSON object', 400));
-      } catch {
-        reject(new HttpBodyError('Invalid JSON payload', 400));
-      }
-    });
-    req.on('error', reject);
-  });
-}
+const loginLimiter = createLoginRateLimiter({ maxAttempts: 8, windowMs: 15 * 60_000, lockMs: 15 * 60_000 });
 
 async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise<void> {
   const cfg = getRuntimeConfig();
+  const url = new URL(req.url ?? '/', `http://${cfg.host}:${cfg.port}`);
+  const method = req.method ?? 'GET';
+  const path = url.pathname;
+
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   if (cfg.isCloud) {
     res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
-    res.setHeader('Content-Security-Policy', "default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: blob: https:; connect-src 'self' https: wss:; frame-ancestors 'self';");
+    res.setHeader('Content-Security-Policy', "default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: blob: https:; connect-src 'self' https: wss:; frame-ancestors 'self';");
   }
   if (cfg.isCloud) {
     const cors = applyCloudCors(req, res, cfg);
     if (!cors.ok) { sendJson(res, cors.status, { error: cors.error }); return; }
     if (cors.preflightHandled) return;
   } else {
-    const localCheck = isAllowedLocalRequest(req);
+    const localCheck = isAllowedLocalRequest(req, path);
     if (!localCheck.ok) { sendJson(res, 403, { error: localCheck.error }); return; }
   }
-
-  const url = new URL(req.url ?? '/', `http://${cfg.host}:${cfg.port}`);
-  const method = req.method ?? 'GET';
-  const path = url.pathname;
 
   if ((method === 'GET' || method === 'HEAD') && !path.startsWith('/api/') && (cfg.isCloud || process.env.NEXUS_SERVE_STATIC === '1') && tryServeStaticFrontend(path, res, method)) return;
 
@@ -150,9 +109,21 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise
     return;
   }
   if (method === 'POST' && path === '/api/auth/login') {
+    const ip = getClientIp(req);
+    const limit = loginLimiter.check(ip);
+    if (!limit.allowed) {
+      res.setHeader('Retry-After', String(limit.retryAfterSec));
+      sendJson(res, 429, { ok: false, error: 'Too many failed login attempts. Try again later.' });
+      return;
+    }
     const body = await readJsonBody(req);
-    if (!cfg.isCloud) { sendJson(res, 200, issueLocalSession(res)); return; }
-    if (!verifyCloudAdminPassword(typeof body.password === 'string' ? body.password : '')) { sendJson(res, 401, { ok: false, error: 'Invalid credentials.' }); return; }
+    if (!cfg.isCloud) { loginLimiter.reset(ip); sendJson(res, 200, issueLocalSession(res)); return; }
+    if (!verifyCloudAdminPassword(typeof body.password === 'string' ? body.password : '')) {
+      loginLimiter.recordFailure(ip);
+      sendJson(res, 401, { ok: false, error: 'Invalid credentials.' });
+      return;
+    }
+    loginLimiter.reset(ip);
     sendJson(res, 200, issueCloudSession(req, res));
     return;
   }
@@ -172,6 +143,10 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise
     return;
   }
   if (path === '/api/cron/tick' && method === 'POST') { await handleProactivePulseRoutes(method, path, req, res, readJsonBody, sendJson); return; }
+  if (method === 'GET' && path === '/api/integrations/oauth/callback') {
+    await handleIntegrationsRoutes(method, path, req, res, sendJson, readJsonBody);
+    return;
+  }
 
   if (cfg.isCloud) {
     const cloudAuth = authorizeCloudRequest(req);
@@ -193,7 +168,7 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise
     return;
   }
 
-  if (await handleAppMetaRoutes(method, path, req, res, sendJson)) return;
+  if (await handleAppMetaRoutes(method, path, req, res, readJsonBody, sendJson)) return;
   if (await handleChatCompactionRoutes(method, path, req, res, readJsonBody, sendJson, url.searchParams)) return;
   if (await handleProviderRoutes(method, path, req, res, readJsonBody, sendJson)) return;
   if (await handleKeyRoutes(method, path, req, res, readJsonBody, sendJson, buildProvidersStatus)) return;
@@ -220,7 +195,7 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise
   if (await handleLearningRoutes(method, path, req, res, readJsonBody, sendJson, url.searchParams)) return;
   if (await handleConnectorRoutes(method, path, req, res, readJsonBody, sendJson)) return;
   if (await handleSkillRoutes(method, path, req, res, readJsonBody, sendJson)) return;
-  if (await handleIntegrationsStatusRoutes(method, path, req, res, sendJson)) return;
+  if (await handleIntegrationsStatusRoutes(method, path, req, res, readJsonBody, sendJson)) return;
   if (await handleWorkflowScheduleRoutes(method, path, req, res, readJsonBody, sendJson)) return;
   if (await handlePersistentMissionRoutes(method, path, req, res, readJsonBody, sendJson)) return;
   if (await handleWorkflowRoutes(method, path, req, res, readJsonBody, sendJson)) return;
@@ -279,10 +254,10 @@ const isEntrypoint = Boolean(process.argv[1] && pathToFileURL(process.argv[1]).h
 if (isEntrypoint && process.env.NEXUS_NO_LISTEN !== '1') {
   process.on('unhandledRejection', (reason) => {
     const msg = reason instanceof Error ? reason.message : String(reason);
-    console.error('[nexus-api] unhandledRejection:', msg.replace(/(?:sk-|AIza|ghp_|xoxb-)[A-Za-z0-9_-]{8,}/g, '[REDACTED]'));
+    console.error('[nexus-api] unhandledRejection:', redactSecrets(msg));
   });
   process.on('uncaughtException', (err) => {
-    console.error('[nexus-api] uncaughtException:', err.message.replace(/(?:sk-|AIza|ghp_|xoxb-)[A-Za-z0-9_-]{8,}/g, '[REDACTED]'));
+    console.error('[nexus-api] uncaughtException:', redactSecrets(err.message));
   });
   const cfg = getRuntimeConfig();
   const srv = createAppServer();

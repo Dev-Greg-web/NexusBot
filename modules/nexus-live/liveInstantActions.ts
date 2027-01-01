@@ -1,4 +1,4 @@
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -7,7 +7,7 @@ import { openChromeSession } from '../computer-use/chromeSession.ts';
 import { computerUseService } from '../computer-use/computerUseService.ts';
 import { validateApprovedPath } from '../computer-use/localFileService.ts';
 import { ALLOWED_APPS, findBestFuzzyAppMatch, listInstalledAppNames, scanInstalledShortcuts } from './liveAppResolver.ts';
-import { isProtectedProcess, osFocusWindow } from '../computer-use/osAppControlService.ts';
+import { osFocusWindow } from '../computer-use/osAppControlService.ts';
 import { formatNaturalUrlSummary } from './speechTextSanitizer.ts';
 
 const KNOWN_SITE_URLS: Record<string, { url: string; displayName: string }> = {
@@ -17,10 +17,10 @@ const KNOWN_SITE_URLS: Record<string, { url: string; displayName: string }> = {
   google: { url: 'https://www.google.com', displayName: 'google.com' }, gmail: { url: 'https://mail.google.com', displayName: 'gmail.com' },
   github: { url: 'https://github.com', displayName: 'github.com' },
   notebooklm: { url: 'https://notebooklm.google.com', displayName: 'notebooklm.google.com' },
-  'notebook lm': { url: 'https://notebooklm.google.com', displayName: 'notebooklm.google.com' },
-  'notebooka lm': { url: 'https://notebooklm.google.com', displayName: 'notebooklm.google.com' },
-  notebooka: { url: 'https://notebooklm.google.com', displayName: 'notebooklm.google.com' },
-  'notatnik lm': { url: 'https://notebooklm.google.com', displayName: 'notebooklm.google.com' },
+  'notebook lm': { url: 'https://notebooklm.google.com', displayName: 'notebooklm.google.com' }, 'notebooka lm': { url: 'https://notebooklm.google.com', displayName: 'notebooklm.google.com' },
+  'notebooka l': { url: 'https://notebooklm.google.com', displayName: 'notebooklm.google.com' }, 'notebook l': { url: 'https://notebooklm.google.com', displayName: 'notebooklm.google.com' },
+  'notbuk lm': { url: 'https://notebooklm.google.com', displayName: 'notebooklm.google.com' }, notbuk: { url: 'https://notebooklm.google.com', displayName: 'notebooklm.google.com' },
+  notebooka: { url: 'https://notebooklm.google.com', displayName: 'notebooklm.google.com' }, 'notatnik lm': { url: 'https://notebooklm.google.com', displayName: 'notebooklm.google.com' },
   'google flow': { url: 'https://labs.google/fx/tools/flow', displayName: 'Google Flow' }, flow: { url: 'https://labs.google/fx/tools/flow', displayName: 'Google Flow' },
   chatgpt: { url: 'https://chatgpt.com', displayName: 'chatgpt.com' }, czatgpt: { url: 'https://chatgpt.com', displayName: 'chatgpt.com' },
   obsidiana: { url: 'obsidian://open', displayName: 'Obsidian' },
@@ -103,14 +103,7 @@ function validateLiveFsTarget(rawPath: string): string {
   return validateApprovedPath(resolved, settings.approvedDirs, { allowAllUserDirs: settings.allowAllUserDirs });
 }
 
-function runPsSafe(script: string, extraEnv: Record<string, string>, timeoutMs = 6000) {
-  return spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
-    env: { ...process.env, ...extraEnv },
-    encoding: 'utf8',
-    windowsHide: true,
-    timeout: timeoutMs,
-  });
-}
+import { executeLiveCloseApp, executeLiveOpenApp, runPsSafe } from './liveAppControlHelper.ts';
 
 export function extractLiveAction(raw: string): { cleanedText: string; action: LiveInstantActionPayload | null } {
   const match = raw.match(/<live_action>([\s\S]*?)<\/live_action>/i);
@@ -157,62 +150,20 @@ export function executeLiveInstantAction(payload: LiveInstantActionPayload): Liv
         return { ok: true, summary: `Otwieram ${siteLabel}.` };
       }
       case 'open_app': {
-        const key = String(payload.app || '').trim().toLowerCase();
-        if (key === 'chrome') {
-          const session = openChromeSession();
-          if (session.ok) return { ok: true, summary: 'Uruchomiono przeglądarkę Chrome (sesja Nexus).' };
-        }
-        const exe = ALLOWED_APPS[key];
-        if (exe) {
-          const child = spawn(exe, [], { windowsHide: false, detached: true, stdio: 'ignore' });
-          child.on('error', () => {});
-          child.unref();
-          return { ok: true, summary: `Uruchomiono program: ${exe}` };
-        }
-        const normTarget = key.replace(/\s+/g, '');
-        const shortcuts = scanInstalledShortcuts();
-        let found = shortcuts.find((sc) => {
-          const base = sc.name.toLowerCase().replace(/\s+/g, '');
-          return base === normTarget || base.includes(normTarget);
-        })?.path ?? null;
-        if (!found) {
-          const fuzzyName = findBestFuzzyAppMatch(payload.app, shortcuts.map((s) => s.name));
-          if (fuzzyName) found = shortcuts.find((s) => s.name === fuzzyName)?.path ?? null;
-        }
-        if (!found) {
-          const localAppData = process.env.LOCALAPPDATA ?? '';
-          const candidates = [path.join(localAppData, payload.app, `${payload.app}.exe`), path.join(localAppData, 'Programs', payload.app, `${payload.app}.exe`)];
-          found = candidates.find((c) => fs.existsSync(c)) ?? null;
-        }
-        if (!found) return { ok: false, summary: `Nie znaleziono aplikacji: ${payload.app}`, error: 'UNKNOWN_APP' };
-        const child = spawn('cmd', ['/c', 'start', '', found], { windowsHide: true, detached: true, stdio: 'ignore' });
-        child.on('error', () => {});
-        child.unref();
-        return { ok: true, summary: `Uruchomiono aplikację: ${path.basename(found)}` };
+        return executeLiveOpenApp({
+          app: payload.app,
+          allowedApps: ALLOWED_APPS,
+          openChrome: () => openChromeSession(),
+          scanShortcuts: scanInstalledShortcuts,
+          findFuzzy: findBestFuzzyAppMatch,
+        });
       }
       case 'close_app': {
-        const rawApp = String(payload.app || '').trim();
-        const key = rawApp.toLowerCase().replace(/\s+/g, '');
-        if (!key) return { ok: false, summary: 'Brak nazwy aplikacji do zamknięcia.', error: 'EMPTY_APP' };
-        if (isProtectedProcess(key)) return { ok: false, summary: `Zablokowano zamknięcie procesu systemowego: ${rawApp}`, error: 'BLOCKED_PROCESS' };
-        const shortcuts = scanInstalledShortcuts();
-        const fuzzy = findBestFuzzyAppMatch(rawApp, shortcuts.map((s) => s.name));
-        const matched = shortcuts.find((s) => s.name.toLowerCase().replace(/\s+/g, '').includes(key) || (fuzzy && s.name === fuzzy));
-        const lnkPath = matched && /\.lnk$/i.test(matched.path) ? matched.path : '';
-        const ps = [
-          '$blocked = @("electron","node","tsx","explorer","csrss","winlogon","services","lsass","system","powershell","cmd","whisper-server","piper","ollama")',
-          '$raw = $env:NEXUS_APP_RAW; $key = $env:NEXUS_APP_KEY; $lnk = $env:NEXUS_APP_LNK; $extra = @()',
-          'if ($lnk) { try { $t = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk).TargetPath; if ($t) { $extra += [System.IO.Path]::GetFileNameWithoutExtension($t).ToLower().Replace(" ","") } } catch {} }',
-          '$procs = @(Get-Process | Where-Object { $pn = $_.ProcessName.ToLower().Replace(" ",""); ($blocked -notcontains $_.ProcessName.ToLower()) -and (($pn.Contains($key)) -or ($pn.Length -ge 4 -and $key.Contains($pn)) -or ($extra -contains $pn) -or ($_.MainWindowTitle -and $_.MainWindowTitle.ToLower().Contains($raw.ToLower()))) })',
-          'if ($procs.Count -eq 0) { Write-Output "NOT_FOUND"; exit 0 }',
-          '$procs | ForEach-Object { $_.CloseMainWindow() | Out-Null }; Start-Sleep -Milliseconds 800',
-          '$procs | Where-Object { -not $_.HasExited } | Stop-Process -Force -ErrorAction SilentlyContinue',
-          'Write-Output ("CLOSED:" + $procs.Count)',
-        ].join('; ');
-        const res = runPsSafe(ps, { NEXUS_APP_RAW: rawApp, NEXUS_APP_KEY: key, NEXUS_APP_LNK: lnkPath }, 8000);
-        const out = (res.stdout || '').trim();
-        if (out.includes('CLOSED:')) return { ok: true, summary: `Zamknięto aplikację: ${rawApp} (${Number(out.split('CLOSED:')[1]) || 1} proc.).` };
-        return { ok: false, summary: `Nie znaleziono uruchomionej aplikacji: ${rawApp}.`, error: 'PROCESS_NOT_FOUND' };
+        return executeLiveCloseApp({
+          app: payload.app,
+          scanShortcuts: scanInstalledShortcuts,
+          findFuzzy: findBestFuzzyAppMatch,
+        });
       }
       case 'click_text': {
         const targetText = String(payload.text || '').trim();

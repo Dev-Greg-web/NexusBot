@@ -1,6 +1,4 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { mkdirSync } from 'node:fs';
-import path from 'node:path';
 import {
   addAppStudioVersion,
   createAppStudioProject,
@@ -13,33 +11,21 @@ import {
 import { APP_STUDIO_TEMPLATES } from '../../../modules/app-studio/appStudioTemplates.ts';
 import { verifyInteractiveHtml } from '../../../modules/artifacts/htmlQualityGate.ts';
 import { routeChatStream } from '../../../modules/router/router.ts';
+import { isCloudPostgresActive } from '../../../shared/database/cloud/cloudDatabase.ts';
+import { PgMediaVaultRepository } from '../../../shared/database/cloud/pgMediaUsageRepos.ts';
 import { getDatabase } from '../../../shared/database/db/connection.ts';
-import { writeFileAtomicSyncWithRetry } from '../../../shared/utils/atomicWrite.ts';
+import { createDefaultStorageAdapter } from '../../../modules/media/vault/mediaStorageAdapter.ts';
 import { MediaVaultRepository } from '../../../modules/media/vault/mediaVaultRepo.ts';
 
+type ReadJsonBody = (req: IncomingMessage) => Promise<Record<string, unknown>>;
 type SendJson = (res: ServerResponse, status: number, payload: unknown) => void;
-
-function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
-  return new Promise((resolve) => {
-    let raw = '';
-    req.on('data', (chunk: Buffer) => { raw += chunk.toString('utf8'); });
-    req.on('end', () => {
-      try {
-        const parsed = JSON.parse(raw || '{}') as unknown;
-        resolve(parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {});
-      } catch {
-        resolve({});
-      }
-    });
-    req.on('error', () => resolve({}));
-  });
-}
 
 export async function handleAppStudioRoutes(
   method: string,
   pathname: string,
   req: IncomingMessage,
   res: ServerResponse,
+  readJsonBody: ReadJsonBody,
   sendJson: SendJson,
 ): Promise<boolean> {
   if (!pathname.startsWith('/api/app-studio')) return false;
@@ -128,20 +114,22 @@ export async function handleAppStudioRoutes(
     try {
       const safeName = `${project.title.replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 32)}_v${currentVer.version}.html`;
       const relPath = `app-studio/${safeName}`;
-      const absPath = path.resolve(process.cwd(), 'data', 'media-vault', relPath);
-      mkdirSync(path.dirname(absPath), { recursive: true });
       const buf = Buffer.from(currentVer.html, 'utf8');
-      writeFileAtomicSyncWithRetry(absPath, currentVer.html);
-      const asset = new MediaVaultRepository(getDatabase()).create({
-        kind: 'document',
+      const storage = createDefaultStorageAdapter();
+      await storage.put(relPath, buf, 'text/html');
+      const payload = {
+        kind: 'document' as const,
         filename: safeName,
         mimeType: 'text/html',
         sizeBytes: buf.byteLength,
         relativePath: relPath,
-        storageProvider: 'local',
+        storageProvider: storage.provider,
         prompt: currentVer.prompt,
         provider: 'app-studio',
-      });
+      };
+      const asset = isCloudPostgresActive()
+        ? await new PgMediaVaultRepository().create(payload)
+        : new MediaVaultRepository(getDatabase()).create(payload);
       sendJson(res, 201, { ok: true, asset });
     } catch (err) {
       sendJson(res, 500, { error: err instanceof Error ? err.message : 'Błąd zapisu do Media Vault.' });

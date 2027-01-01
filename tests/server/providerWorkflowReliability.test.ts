@@ -140,7 +140,7 @@ describe('Provider timeouts, key rotation, fallback & durable workflow checkpoin
     expect(gemini).toHaveBeenCalledTimes(2);
     const { isKeyModelOnCooldown } = await import('../../shared/security/keyRotation.ts');
     for (const k of secrets.getUsableKeys('gemini')) {
-      expect(isKeyModelOnCooldown('gemini', k.id, 'gemini-4-hydrogen')).toBe(true);
+      expect(isKeyModelOnCooldown('gemini', k.id, 'gemini-helium')).toBe(true);
       expect(isKeyModelOnCooldown('gemini', k.id, 'gemini-4-neon')).toBe(false);
     }
     expect(openrouter).toHaveBeenCalledTimes(1);

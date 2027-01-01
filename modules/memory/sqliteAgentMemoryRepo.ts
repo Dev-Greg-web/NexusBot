@@ -21,7 +21,7 @@ interface NoteRow {
   updated_at: string;
 }
 
-const SECRET_PATTERN = /\b(sk-[a-zA-Z0-9_-]{16,}|AIza[0-9A-Za-z_-]{20,}|Bearer\s+[a-zA-Z0-9._-]{20,})\b/;
+import { containsSecret } from '../../shared/security/secretRedaction.ts';
 
 const rowToNote = (r: NoteRow): PrivateMemoryNote => ({
   id: r.id,
@@ -50,7 +50,7 @@ export class SqliteAgentMemoryRepository {
   addNote(agentId: string, content: string, category = 'note', relatedTaskId?: string): PrivateMemoryNote {
     const clean = content.trim().slice(0, 1200);
     if (!clean) throw new Error('Private memory note cannot be empty.');
-    if (SECRET_PATTERN.test(clean)) throw new Error('Blocked private memory write: potential secret detected.');
+    if (containsSecret(clean)) throw new Error('Blocked private memory write: potential secret detected.');
     const now = new Date().toISOString();
     const id = `pmem-${randomUUID()}`;
     this.db
@@ -62,7 +62,7 @@ export class SqliteAgentMemoryRepository {
   updateNote(agentId: string, noteId: string, content: string): PrivateMemoryNote | null {
     const clean = content.trim().slice(0, 1200);
     if (!clean) throw new Error('Private memory note cannot be empty.');
-    if (SECRET_PATTERN.test(clean)) throw new Error('Blocked private memory update: potential secret detected.');
+    if (containsSecret(clean)) throw new Error('Blocked private memory update: potential secret detected.');
     const row = this.db
       .prepare('SELECT * FROM agent_private_memory WHERE id = ? AND agent_id = ?')
       .get(noteId, agentId) as unknown as NoteRow | undefined;

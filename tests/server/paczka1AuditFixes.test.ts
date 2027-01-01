@@ -57,6 +57,7 @@ describe('Paczka 1 audit fixes', () => {
         route,
         {} as IncomingMessage,
         {} as ServerResponse,
+        async () => ({}),
         (_res, status, payload) => {
           capturedStatus = status;
           capturedPayload = payload;

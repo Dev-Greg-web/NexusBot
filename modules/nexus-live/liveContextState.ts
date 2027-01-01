@@ -1,3 +1,5 @@
+import { redactSecrets } from '../../shared/security/secretRedaction.ts';
+
 export interface LiveActiveContext {
   lastActiveApp: string | null;
   lastOpenedUrl: string | null;
@@ -61,11 +63,10 @@ export function buildLiveContextBlock(): string {
 }
 
 /**
- * Redaguje hasła zanim transkrypt trafi do historii UI lub logów,
- * zachowując czystą treść do wykonania logowania w bieżącej turze.
+ * Redaguje hasła i sekrety zanim transkrypt trafi do historii UI, logów lub chmurowych LLM.
  */
 export function redactCredentialsForTranscript(text: string): string {
-  return text
-    .replace(/(hasł[oa]|password|pass|pin)(\s*(?:to|jest|:|=)?\s*)(\S+)/gi, '$1$2[UKRYTE]')
-    .replace(/\b(sk-[A-Za-z0-9_-]{10,}|AIza[0-9A-Za-z_-]{10,})\b/g, '[UKRYTE]');
+  const masked = text
+    .replace(/(hasł[oa]|password|pass|pin)(\s*(?:to|jest|:|=)?\s*)(\S+)/gi, '$1$2[UKRYTE]');
+  return redactSecrets(masked);
 }

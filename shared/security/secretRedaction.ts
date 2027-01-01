@@ -10,6 +10,8 @@ const SECRET_PATTERNS: RegExp[] = [
   /postgres(?:ql)?:\/\/[^\s:@]+:[^\s@]+@[^\s]+/gi,
 ];
 
+const KEY_VALUE_SECRET_RE = /\b(api[_-]?key|password|secret|token)(\s*[:=]\s*['"]?)[^\s,;'"`}\]]+/gi;
+
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -36,5 +38,16 @@ export function redactSecrets(text: string, knownSecrets: string[] = []): string
     out = out.replace(pattern, '[REDACTED]');
   }
 
+  out = out.replace(KEY_VALUE_SECRET_RE, '$1$2[REDACTED]');
+
   return out;
+}
+
+/**
+ * Returns true if the input text contains a recognizable secret pattern.
+ */
+export function containsSecret(text: string): boolean {
+  const input = String(text ?? '');
+  if (!input) return false;
+  return redactSecrets(input) !== input;
 }

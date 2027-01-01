@@ -125,7 +125,7 @@ function createCompanionRuntime(opts) {
   }
 
   const liveWindow = createLiveWindow({
-    BrowserWindow, screen,
+    BrowserWindow, screen, globalShortcut,
     onClosed: () => {
       state.skydiveOpen = false;
       if (dockWin && !dockWin.isDestroyed()) { dockWin.showInactive?.(); dockWin.webContents.send('dock:skydive-closed'); }

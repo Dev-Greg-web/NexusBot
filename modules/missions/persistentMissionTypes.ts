@@ -1,3 +1,5 @@
+import { redactSecrets } from '../../shared/security/secretRedaction.ts';
+
 export type PersistentExecutionMode = 'autonomous' | 'monitor' | 'supervised';
 
 export type PersistentMissionStatus =
@@ -133,30 +135,9 @@ export function normalizeExecutionMode(val: unknown): PersistentExecutionMode {
   return 'autonomous';
 }
 
-const SECRET_PATTERNS: RegExp[] = [
-  /sk-[A-Za-z0-9_-]{12,}/g,
-  /Bearer\s+[A-Za-z0-9._~+/=-]+/gi,
-  /ghp_[A-Za-z0-9]{20,}/g,
-  /AIza[0-9A-Za-z_-]{20,}/g,
-  /xox[baprs]-[A-Za-z0-9-]+/g,
-  /postgres(?:ql)?:\/\/[^:\s]+:[^@\s]+@/gi,
-  /\b(?:api[_-]?key|password|secret|token)\s*[:=]\s*[^\s,;'"`]+/gi,
-];
-
 export function redactMissionText(text: string): string {
   if (!text) return text;
-  let out = text;
-  for (const pattern of SECRET_PATTERNS) {
-    out = out.replace(pattern, (match) => {
-      if (/^(?:api[_-]?key|password|secret|token)\s*[:=]/i.test(match)) {
-        const sepIdx = match.search(/[:=]/);
-        return `${match.slice(0, sepIdx + 1)}[REDACTED]`;
-      }
-      if (/^postgres/i.test(match)) return 'postgresql://[REDACTED]@';
-      return '[REDACTED]';
-    });
-  }
-  return out;
+  return redactSecrets(text);
 }
 
 const IRREVERSIBLE_PAYMENT_RE =

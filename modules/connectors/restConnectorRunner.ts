@@ -1,4 +1,5 @@
-import { assertPublicHttpUrl } from '../browser/ssrfGuard.ts';
+import { getRuntimeConfig } from '../../shared/config/runtimeMode.ts';
+import { fetchPublicHttp } from '../browser/ssrfFetch.ts';
 import { getConnectorSecret } from '../../shared/security/secrets.ts';
 import type { ConnectorRecord, DiscoveredConnectorTool } from './connectorTypes.ts';
 
@@ -37,21 +38,21 @@ export async function runRestConnectorTool(
     targetPath = targetPath.replace(`{${k}}`, encodeURIComponent(String(v)));
   }
   const fullUrl = `${baseUrl}${targetPath.startsWith('/') ? '' : '/'}${targetPath}`;
-  if (!connector.config.allowLocalhost) {
-    await assertPublicHttpUrl(fullUrl);
-  }
+  const allowLoopbackInLocal = !getRuntimeConfig().isCloud && Boolean(connector.config.allowLocalhost);
 
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   const token = getConnectorSecret(connector.id, 'API_KEY') ?? getConnectorSecret(connector.id, 'AUTH_TOKEN');
   if (token) headers.Authorization = `Bearer ${token}`;
 
   const method = (tool.method ?? 'GET').toUpperCase();
-  const res = await fetch(fullUrl, {
+  const res = await fetchPublicHttp(fullUrl, {
     method,
     headers,
     body: method === 'GET' || method === 'HEAD' ? undefined : JSON.stringify(args.body ?? args),
+    timeoutMs: 15_000,
+    allowLoopbackInLocal,
   });
-  const text = await res.text();
+  const text = res.text();
   try {
     return { status: res.status, data: JSON.parse(text) };
   } catch {

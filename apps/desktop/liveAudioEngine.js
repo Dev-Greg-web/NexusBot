@@ -17,21 +17,13 @@
 
   function computeRawRms(samples) {
     if (!samples || !samples.length) return 0;
-    let sumSq = 0;
-    for (let i = 0; i < samples.length; i++) {
-      const s = samples[i] || 0;
-      sumSq += s * s;
-    }
+    let sumSq = 0; for (let i = 0; i < samples.length; i++) { const s = samples[i] || 0; sumSq += s * s; }
     return Math.sqrt(sumSq / samples.length);
   }
 
   function createLiveAudioEngine(opts) {
-    const getState = opts.getState;
-    const wsSend = opts.wsSend;
-    const onLevel = opts.onLevel;
-    const onMicChange = opts.onMicChange;
-    const onError = opts.onError;
-    const onLocalBargeIn = opts.onLocalBargeIn;
+    const getState = opts.getState, wsSend = opts.wsSend, onLevel = opts.onLevel;
+    const onMicChange = opts.onMicChange, onError = opts.onError, onLocalBargeIn = opts.onLocalBargeIn;
 
     // --- Mic state ---
     let micStream = null, audioCtx = null, micSource = null, processor = null, micMuteGain = null;
@@ -211,14 +203,19 @@
           const st = getState();
           const isGemini = st.conversationMode === 'gemini_live_1' || st.conversationMode === 'gemini_live_duplex_1';
 
-          // Always-on 0 ms local voice barge-in (RMS >= 0.06, 2 frames in a row)
+          // Always-on 0 ms local voice barge-in (RMS >= 0.022, 3 frames in a row — robust under AEC ducking)
           if (!isGemini && (isPlaying() || st.mode === 'SPEAKING' || st.mode === 'THINKING')) {
-            if (rawRms >= 0.06) {
+            if (rawRms >= 0.022) {
               bargeFrames++;
-              if (bargeFrames >= 2) {
+              if (bargeFrames >= 3) {
                 bargeFrames = 0;
                 stopAllPlayback();
                 onLocalBargeIn?.('voice_barge_in');
+                if (st.activeSttEngine === 'tinyasr' && tinyAsr) {
+                  vadSpeaking = true; vadSpeechStartedAt = Date.now(); vadRmsPeak = rawRms;
+                  vadChunks = preRoll.slice(); preRoll = []; vadSilenceAt = 0;
+                  vadChunks.push(new Float32Array(data));
+                }
               }
             } else {
               bargeFrames = 0;
@@ -233,9 +230,13 @@
           }
 
           if (st.activeSttEngine === 'tinyasr' && tinyAsr) {
-            if (st.mode === 'SPEAKING') return;
             const now = Date.now();
             const frameCopy = new Float32Array(data);
+            if (st.mode === 'SPEAKING' && !vadSpeaking) {
+              preRoll.push(frameCopy);
+              if (preRoll.length > PRE_ROLL_FRAMES) preRoll.shift();
+              return;
+            }
             if (level >= VAD_LEVEL) {
               if (!vadSpeaking) {
                 vadSpeaking = true; vadSpeechStartedAt = now; vadRmsPeak = rawRms;

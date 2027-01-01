@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { classifyTool } from '../computer-use/computerUsePermissions.ts';
 import { computerUseService } from '../computer-use/computerUseService.ts';
 import type { ComputerToolResult } from '../../shared/contracts/computerUseTypes.ts';
 import { desktopControlArbiter } from '../../shared/desktop-control/desktopControlArbiter.ts';
@@ -175,7 +176,9 @@ export class LiveToolBridge {
     const signal = params.signal ? AbortSignal.any([params.signal, localAbort.signal]) : localAbort.signal;
 
     try {
-      const raw = await this.deps.executeTool({ agent: this.agent, toolName: params.toolName, args, taskId: this.lockOwnerId, signal, userApproved: params.userApproved ?? mutating });
+      const isSensitive = classifyTool(params.toolName).sensitive;
+      const userApproved = isSensitive ? params.userApproved === true : (params.userApproved ?? mutating);
+      const raw = await this.deps.executeTool({ agent: this.agent, toolName: params.toolName, args, taskId: this.lockOwnerId, signal, userApproved });
       return {
         ok: raw.ok, status: raw.status, toolName: raw.toolName, text: raw.text, error: raw.error,
         errorCode: raw.ok ? undefined : raw.status === 'cancelled' ? 'ABORTED' : 'TOOL_ERROR',

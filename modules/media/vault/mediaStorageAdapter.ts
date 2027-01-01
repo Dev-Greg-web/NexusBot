@@ -16,7 +16,11 @@ const KIND_SUBDIRS: Record<MediaKind, string> = {
 };
 
 export function getDefaultMediaRoot(): string {
-  return process.env.NEXUS_MEDIA_DIR?.trim() || path.resolve(process.cwd(), 'data', 'media');
+  const mediaDir = process.env.NEXUS_MEDIA_DIR?.trim();
+  if (mediaDir) return mediaDir;
+  const dataDir = process.env.NEXUS_DATA_DIR?.trim();
+  if (dataDir) return path.join(dataDir, 'media');
+  return path.resolve(process.cwd(), 'data', 'media');
 }
 
 export function getMediaSubdir(kind: MediaKind): string {

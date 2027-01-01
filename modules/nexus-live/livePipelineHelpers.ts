@@ -3,8 +3,8 @@ import { LocalWindowsTts } from './localWindowsTts.ts';
 import type { MaskedAudioResult, VoiceLockVerifyResult } from './voiceLockService.ts';
 import type { LiveVoicePipelineMetrics, SttResult, VadConfig, VadSegment, VoiceStatus } from './voiceTypes.ts';
 
-export const BARGE_IN_RMS_THRESHOLD = 0.06;
-export const BARGE_IN_MIN_FRAMES = 2;
+export const BARGE_IN_RMS_THRESHOLD = 0.022;
+export const BARGE_IN_MIN_FRAMES = 3;
 export const TRANSCRIBING_WATCHDOG_MS = 8_000;
 export const THINKING_WATCHDOG_MS = 10_000;
 export const SPEAKING_WATCHDOG_MS = 18_000;

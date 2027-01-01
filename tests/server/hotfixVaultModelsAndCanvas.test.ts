@@ -71,7 +71,7 @@ describe('Hotfix: MediaVault Dedup & Polish Filenames, Gemini Dec 2026 Models & 
   });
 
   it('filters deprecated Gemini models while preserving Gemini 4 allowlist models', () => {
-    expect(DEFAULT_ACTIVE_GEMINI_MODEL).toBe('gemini-4-hydrogen');
+    expect(DEFAULT_ACTIVE_GEMINI_MODEL).toBe('gemini-helium');
 
     const deprecated = [
       'gemini-1.0-pro',
@@ -92,7 +92,7 @@ describe('Hotfix: MediaVault Dedup & Polish Filenames, Gemini Dec 2026 Models & 
     ];
     for (const id of deprecated) {
       expect(isDeprecatedModel(id), `Expected ${id} to be deprecated`).toBe(true);
-      expect(migrateDeprecatedModelId(id)).toBe('gemini-4-hydrogen');
+      expect(migrateDeprecatedModelId(id)).toBe('gemini-helium');
     }
 
     const active = [

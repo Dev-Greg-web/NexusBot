@@ -268,8 +268,9 @@ describe('LiveVoicePipeline', () => {
 
     pipeline.pushPcm(makePcmChunk(300, 0.3), 100);
     pipeline.pushPcm(makePcmChunk(300, 0.3), 250);
+    pipeline.pushPcm(makePcmChunk(300, 0.3), 400);
     expect(interrupt).toHaveBeenCalledOnce();
-    pipeline.pushPcm(makePcmChunk(250, 0), 550);
+    pipeline.pushPcm(makePcmChunk(250, 0), 700);
     await pipeline.waitForIdle();
 
     expect(transcribe).toHaveBeenCalledOnce();

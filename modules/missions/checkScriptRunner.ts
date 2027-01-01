@@ -2,6 +2,10 @@ import { exec } from 'node:child_process';
 import crypto from 'node:crypto';
 import { getRuntimeConfig } from '../../shared/config/runtimeMode.ts';
 import { killSwitch } from '../../shared/security/killSwitch.ts';
+import { buildSanitizedProcessEnv } from '../../shared/security/processEnv.ts';
+import { fetchPublicHttp } from '../browser/ssrfFetch.ts';
+import { isSecurityViolation } from '../computer-use/computerUsePermissions.ts';
+import { SHELL_SENSITIVE_BLOCK_PATTERN } from '../computer-use/localShellService.ts';
 
 export type CheckScriptMode = 'disabled' | 'http_json' | 'local_command';
 
@@ -21,15 +25,6 @@ export interface CheckScriptResult {
   statusCode?: number;
   skippedByCloud?: boolean;
   error?: string;
-}
-
-function isPrivateOrLoopbackHost(hostname: string): boolean {
-  const h = hostname.toLowerCase();
-  if (h === 'localhost' || h === '::1' || h === '0.0.0.0') return true;
-  if (/^127\./.test(h) || /^10\./.test(h) || /^192\.168\./.test(h)) return true;
-  if (/^172\.(1[6-9]|2\d|3[01])\./.test(h)) return true;
-  if (/^169\.254\./.test(h)) return true;
-  return false;
 }
 
 function extractJsonPath(data: unknown, rawPath?: string): unknown {
@@ -70,16 +65,13 @@ export async function runCheckScript(
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
       return { wakeAgent: false, reason: 'Dozwolone tylko http:// i https://.', error: 'INVALID_PROTOCOL' };
     }
-    if (getRuntimeConfig().isCloud && isPrivateOrLoopbackHost(parsed.hostname)) {
-      return { wakeAgent: false, reason: 'Zablokowano adres wewnętrzny (SSRF) w trybie Cloud.', error: 'SSRF_BLOCKED' };
-    }
     const timeoutMs = Math.min(20_000, Math.max(1000, Number(config.timeoutMs ?? 10_000)));
     const method = config.method === 'HEAD' ? 'HEAD' : 'GET';
     try {
-      const res = await fetch(parsed.toString(), { method, signal: AbortSignal.timeout(timeoutMs) });
+      const res = await fetchPublicHttp(parsed.toString(), { method, timeoutMs });
       const bodyText = method === 'HEAD'
-        ? `${res.status}|${res.headers.get('etag') ?? ''}|${res.headers.get('last-modified') ?? ''}`
-        : await res.text();
+        ? `${res.status}|${res.headers['etag'] ?? ''}|${res.headers['last-modified'] ?? ''}`
+        : res.text();
       let hashInput = bodyText;
       if (method !== 'HEAD' && config.jsonPath?.trim()) {
         try {
@@ -100,10 +92,12 @@ export async function runCheckScript(
         statusCode: res.status,
       };
     } catch (err) {
+      const msg = err instanceof Error ? err.message : 'timeout';
+      const isSsrf = /blocked|private|reserved|loopback|local|ssrf/i.test(msg);
       return {
         wakeAgent: false,
-        reason: `Błąd sprawdzania URL: ${err instanceof Error ? err.message : 'timeout'}`,
-        error: 'HTTP_CHECK_ERROR',
+        reason: isSsrf ? `Zablokowano adres wewnętrzny (SSRF): ${msg}` : `Błąd sprawdzania URL: ${msg}`,
+        error: isSsrf ? 'SSRF_BLOCKED' : 'HTTP_CHECK_ERROR',
       };
     }
   }
@@ -119,13 +113,18 @@ export async function runCheckScript(
   }
   const command = String(config.command ?? '').trim();
   if (!command) return { wakeAgent: true, reason: 'Brak komendy — uruchomiono agenta.' };
-  if (killSwitch.isStopped()) {
-    return { wakeAgent: false, reason: 'Emergency Stop aktywny.', error: 'EMERGENCY_STOP' };
+  try {
+    killSwitch.assertAuthorized();
+  } catch (err) {
+    return { wakeAgent: false, reason: err instanceof Error ? err.message : 'Emergency Stop aktywny.', error: 'EMERGENCY_STOP' };
+  }
+  if (isSecurityViolation({ command }) || SHELL_SENSITIVE_BLOCK_PATTERN.test(command)) {
+    return { wakeAgent: false, reason: 'Komenda zablokowana przez politykę bezpieczeństwa.', error: 'SECURITY_VIOLATION' };
   }
   const timeoutMs = Math.min(30_000, Math.max(1000, Number(config.timeoutMs ?? 15_000)));
 
   return new Promise<CheckScriptResult>((resolve) => {
-    exec(command, { timeout: timeoutMs, windowsHide: true }, (err, stdout) => {
+    exec(command, { timeout: timeoutMs, windowsHide: true, env: buildSanitizedProcessEnv() }, (err, stdout) => {
       if (err) {
         resolve({
           wakeAgent: false,

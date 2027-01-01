@@ -71,8 +71,8 @@ describe('PACK 1 — Critical Functional Fixes', () => {
     assert.equal(isDeprecatedModelId('gemini-2.5-flash'), true);
     assert.equal(isDeprecatedModelId('gemini-2.5-flash-lite'), true);
     assert.equal(isDeprecatedModelId('gemini-4-hydrogen'), false);
-    assert.equal(migrateDeprecatedModelId('gemini-3.5-flash'), 'gemini-4-hydrogen');
-    assert.equal(migrateDeprecatedModelId('gemini-2.5-flash'), 'gemini-4-hydrogen');
+    assert.equal(migrateDeprecatedModelId('gemini-3.5-flash'), 'gemini-helium');
+    assert.equal(migrateDeprecatedModelId('gemini-2.5-flash'), 'gemini-helium');
 
     const candidates = await resolveCandidates(
       {
@@ -85,7 +85,7 @@ describe('PACK 1 — Critical Functional Fixes', () => {
       5,
     );
     assert.ok(candidates.every((c) => !isDeprecatedModelId(c.modelId)));
-    assert.equal(candidates[0]?.modelId, 'gemini-4-hydrogen');
+    assert.equal(candidates[0]?.modelId, 'gemini-helium');
   });
 
   it('actionClaimGuard blocks simulated generation and gflow-preview.internal without verified tool', () => {

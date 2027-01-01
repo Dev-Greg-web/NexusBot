@@ -1,9 +1,9 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
+import { containsSecret } from '../../shared/security/secretRedaction.ts';
 
 export const MAX_MEMORY_CHARS = 4000;
 const MAX_ENTRY_CHARS = 1000;
-const SECRET_PATTERN = /\b(sk-[a-zA-Z0-9_-]{16,}|AIza[0-9A-Za-z_-]{20,}|Bearer\s+[a-zA-Z0-9._-]{20,})\b/;
 
 export type MemoryCategory =
   | 'global'
@@ -102,7 +102,7 @@ export class SqliteMemoryRepository {
   ): MemoryEntry {
     const trimmed = content.trim().slice(0, MAX_ENTRY_CHARS);
     if (!trimmed) throw new Error('Memory entry cannot be empty.');
-    if (SECRET_PATTERN.test(trimmed)) throw new Error('Blocked memory write: potential API key or secret detected.');
+    if (containsSecret(trimmed)) throw new Error('Blocked memory write: potential API key or secret detected.');
     const now = new Date().toISOString();
     const id = `mem-${randomUUID()}`;
     const category: MemoryCategory = meta?.category && VALID_CATEGORIES.has(meta.category) ? meta.category : 'global';
@@ -129,7 +129,7 @@ export class SqliteMemoryRepository {
     if (!row) return null;
     const nextContent = patch.content !== undefined ? patch.content.trim().slice(0, MAX_ENTRY_CHARS) : row.content;
     if (!nextContent) throw new Error('Memory entry cannot be empty.');
-    if (SECRET_PATTERN.test(nextContent)) throw new Error('Blocked memory update: potential API key or secret detected.');
+    if (containsSecret(nextContent)) throw new Error('Blocked memory update: potential API key or secret detected.');
     const nextEnabled = patch.enabled !== undefined ? patch.enabled : Boolean(row.enabled);
     const nextCategory = patch.category && VALID_CATEGORIES.has(patch.category) ? patch.category : (row.category || 'global');
     const nextImportance = patch.importance !== undefined ? Math.min(10, Math.max(1, Math.round(patch.importance))) : Number(row.importance ?? 5);

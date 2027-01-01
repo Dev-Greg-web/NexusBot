@@ -38,12 +38,19 @@ const GROQ_MODELS = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-
 const GROQ_ENDPOINT = 'https://api.groq.com/openai/v1/chat/completions';
 const TTFT_TIMEOUT_MS = 6000;
 const MODEL_COOLDOWN_MS = 60_000;
+const AUTH_COOLDOWN_MS = 10 * 60 * 1000;
 const MAX_TOOL_ITERATIONS = 5;
 
 const modelCooldownUntil = new Map<string, number>();
+let groqAuthCooldownUntil = 0;
 
 export function clearGroqCooldowns(): void {
   modelCooldownUntil.clear();
+  groqAuthCooldownUntil = 0;
+}
+
+export function isGroqAuthOnCooldown(): boolean {
+  return Date.now() < groqAuthCooldownUntil;
 }
 
 export type GroqLiveResult =
@@ -82,6 +89,9 @@ function sanitizeSpokenResult(text: string, lastToolSummary: string): string {
 }
 
 export async function runGroqLiveTurn(input: GroqLiveBrainInput): Promise<GroqLiveResult> {
+  if (isGroqAuthOnCooldown()) {
+    return { ok: false, fallbackToRouter: true, error: 'Groq auth cooldown active (401/403).' };
+  }
   const apiKey = readGroqApiKey();
   if (!apiKey) {
     console.warn('[nexus-live] groq_skipped', JSON.stringify({ reason: 'missing_api_key' }));
@@ -133,6 +143,13 @@ export async function runGroqLiveTurn(input: GroqLiveBrainInput): Promise<GroqLi
         });
 
         if (!res.ok || !res.body) {
+          if (res.status === 401 || res.status === 403) {
+            groqAuthCooldownUntil = Date.now() + AUTH_COOLDOWN_MS;
+            for (const m of GROQ_MODELS) modelCooldownUntil.set(m, groqAuthCooldownUntil);
+            lastError = `Groq ${modelId} returned HTTP ${res.status} (auth cooldown 10m)`;
+            console.warn('[nexus-live] groq_auth_cooldown', JSON.stringify({ model: modelId, status: res.status, cooldownMs: AUTH_COOLDOWN_MS }));
+            return { ok: false, fallbackToRouter: true, error: lastError };
+          }
           if (res.status === 429 || res.status === 400 || res.status === 404) {
             modelCooldownUntil.set(modelId, Date.now() + MODEL_COOLDOWN_MS);
           }

@@ -19,25 +19,18 @@ import {
 type ReadJsonBody = (req: IncomingMessage) => Promise<Record<string, unknown>>;
 type SendJson = (res: ServerResponse, status: number, payload: unknown) => void;
 
-function readJsonSafe(req: IncomingMessage): Promise<Record<string, unknown>> {
-  return new Promise((resolve) => {
-    let raw = '';
-    req.on('data', (chunk: Buffer) => { raw += chunk.toString('utf8'); });
-    req.on('end', () => {
-      try {
-        const parsed = JSON.parse(raw || '{}') as unknown;
-        resolve(parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {});
-      } catch {
-        resolve({});
-      }
-    });
-    req.on('error', () => resolve({}));
-  });
+export function escapeHtml(value: string): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 function sendHtml(res: ServerResponse, status: number, title: string, detail: string): void {
   res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
-  res.end(`<!doctype html><html lang="pl"><body style="background:#0B1120;color:#e5e7eb;font-family:system-ui;padding:32px;text-align:center"><h2>${title}</h2><p>${detail}</p><p style="opacity:.7">Możesz zamknąć tę kartę i wrócić do NEXUS.</p></body></html>`);
+  res.end(`<!doctype html><html lang="pl"><body style="background:#0B1120;color:#e5e7eb;font-family:system-ui;padding:32px;text-align:center"><h2>${escapeHtml(title)}</h2><p>${escapeHtml(detail)}</p><p style="opacity:.7">Możesz zamknąć tę kartę i wrócić do NEXUS.</p></body></html>`);
 }
 
 export async function handleIntegrationsRoutes(
@@ -46,7 +39,7 @@ export async function handleIntegrationsRoutes(
   req: IncomingMessage,
   res: ServerResponse,
   sendJson: SendJson,
-  readJsonBody: ReadJsonBody = readJsonSafe,
+  readJsonBody: ReadJsonBody,
 ): Promise<boolean> {
   if (method === 'GET' && pathname === '/api/integrations/oauth/status') {
     sendJson(res, 200, {
@@ -115,7 +108,7 @@ export async function handleIntegrationsRoutes(
     const mcpServerUrl = typeof body.mcpServerUrl === 'string' ? body.mcpServerUrl : '';
     const name = typeof body.name === 'string' ? body.name : '';
     try {
-      const server = addCustomMcpServer({
+      const server = await addCustomMcpServer({
         name,
         mcpServerUrl,
         authorizationEndpoint: typeof body.authorizationEndpoint === 'string' ? body.authorizationEndpoint : undefined,

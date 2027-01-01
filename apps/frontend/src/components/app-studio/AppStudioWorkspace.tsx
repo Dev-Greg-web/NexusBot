@@ -13,15 +13,11 @@ import {
   type AppStudioTemplateMeta,
 } from '../../utils/appStudioApi';
 import { formatUserFriendlyError } from '../../utils/userFriendlyError';
+import { buildBridgeScript, handleAppStudioStorageMessage } from './appStudioStorageBridge';
 
 interface AppStudioWorkspaceProps {
   isOpen: boolean;
   onClose: () => void;
-}
-
-function buildBridgeScript(projectId: string): string {
-  const safeId = JSON.stringify(projectId);
-  return `<script>(function(){if(window.nexusAppStorage)return;var pid=${safeId},p={},n=0;window.addEventListener('message',function(e){var d=e&&e.data;if(!d||d.type!=='nexus:app-storage-res'||!d.reqId)return;var c=p[d.reqId];if(!c)return;delete p[d.reqId];c(d.value);});window.nexusAppStorage={get:function(k){return new Promise(function(r){var id='s'+(++n)+'-'+Date.now();p[id]=r;parent.postMessage({type:'nexus:app-storage-get',projectId:pid,key:String(k),reqId:id},'*');setTimeout(function(){if(p[id]){delete p[id];r(null);}},1200);});},set:function(k,v){parent.postMessage({type:'nexus:app-storage-set',projectId:pid,key:String(k),value:v},'*');return Promise.resolve(true);}};})();</script>`;
 }
 
 export function AppStudioWorkspace({ isOpen, onClose }: AppStudioWorkspaceProps) {
@@ -55,29 +51,10 @@ export function AppStudioWorkspace({ isOpen, onClose }: AppStudioWorkspaceProps)
 
   useEffect(() => {
     if (!isOpen) return;
-    const onMessage = (ev: MessageEvent) => {
-      if (!iframeRef.current || ev.source !== iframeRef.current.contentWindow) return;
-      const d = ev.data as { type?: string; projectId?: string; key?: string; value?: unknown; reqId?: string };
-      if (!d?.projectId || !d.key) return;
-      const storageKey = `nexus_app_state:${d.projectId}`;
-      try {
-        const current = JSON.parse(localStorage.getItem(storageKey) || '{}') as Record<string, unknown>;
-        if (d.type === 'nexus:app-storage-set') {
-          current[d.key] = d.value;
-          localStorage.setItem(storageKey, JSON.stringify(current));
-        } else if (d.type === 'nexus:app-storage-get' && d.reqId) {
-          iframeRef.current.contentWindow?.postMessage(
-            { type: 'nexus:app-storage-res', reqId: d.reqId, value: current[d.key] ?? null },
-            '*',
-          );
-        }
-      } catch {
-        // Ignore storage errors
-      }
-    };
+    const onMessage = (ev: MessageEvent) => handleAppStudioStorageMessage(ev, iframeRef.current, activeId);
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [isOpen]);
+  }, [isOpen, activeId]);
 
   const active = useMemo(() => projects.find((p) => p.id === activeId) ?? null, [projects, activeId]);
   const currentVersion = useMemo(

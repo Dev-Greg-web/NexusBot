@@ -4,17 +4,10 @@ import type { TaskRecord } from './taskInterfaces.ts';
 import { SqliteTaskRepository } from '../tasks/sqliteTaskRepo.ts';
 import { getDatabase } from '../../shared/database/db/connection.ts';
 import { emitTaskEvent } from '../../shared/event-hub/eventHub.ts';
-
-const SECRET_PATTERNS = [
-  /(api[_-]?key|token|password|secret)(\s*[=:]\s*['"]?)[^\s,'"}]+/gi,
-  /\b(sk-[a-zA-Z0-9_-]{8,}|AIza[0-9A-Za-z_-]{8,}|Bearer\s+[a-zA-Z0-9._-]{12,})\b/g,
-];
+import { redactSecrets } from '../../shared/security/secretRedaction.ts';
 
 export function redactObservabilityText(value: string, maxLength = 500): string {
-  return value
-    .replace(SECRET_PATTERNS[0], '$1$2[REDACTED]')
-    .replace(SECRET_PATTERNS[1], '[REDACTED]')
-    .slice(0, maxLength);
+  return redactSecrets(value).slice(0, maxLength);
 }
 
 export function redactObservabilityValue(value: unknown): unknown {

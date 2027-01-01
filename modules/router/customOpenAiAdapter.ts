@@ -1,3 +1,5 @@
+import { getRuntimeConfig } from '../../shared/config/runtimeMode.ts';
+import { assertPublicHttpUrl } from '../browser/ssrfGuard.ts';
 import { listCustomOpenAiEndpoints } from '../ai/customOpenAiEndpoints.ts';
 import { getConnectorSecret } from '../../shared/security/secrets.ts';
 import type { ModelRef } from './routerCandidates.ts';
@@ -58,9 +60,13 @@ export async function streamCustomOpenAiChat(opts: {
   if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
 
   try {
+    if (getRuntimeConfig().isCloud) {
+      await assertPublicHttpUrl(url);
+    }
     const res = await fetch(url, {
       method: 'POST',
       headers,
+      redirect: getRuntimeConfig().isCloud ? 'manual' : 'follow',
       body: JSON.stringify({
         model: opts.upstreamModel,
         messages: opts.messages,

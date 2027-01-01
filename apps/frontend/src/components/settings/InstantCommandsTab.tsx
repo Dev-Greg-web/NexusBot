@@ -12,6 +12,7 @@ import {
   type InstantCommandStep,
 } from '../../utils/instantCommandsApi';
 import { pickWindowsFolderApi } from '../../utils/systemDialogApi';
+import { AppCatalogPanel } from './AppCatalogPanel';
 
 const STEP_LABELS: Record<InstantCommandStep['type'], string> = {
   create_folders: 'Utwórz foldery',
@@ -180,6 +181,8 @@ export function InstantCommandsTab() {
           Tryb chmurowy (Cloud): sterowanie lokalnymi aplikacjami i folderami Windows jest niedostępne (zwraca 503).
         </div>
       )}
+
+      <AppCatalogPanel supported={supported} />
 
       {statusMsg && <div className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-[12px] text-zinc-200">{statusMsg}</div>}
 

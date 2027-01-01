@@ -80,7 +80,7 @@ export class LiveVoicePipeline {
     this.onMetrics = opts?.onMetrics;
     this.onVoiceLockRejected = opts?.onVoiceLockRejected;
     this.allowVoiceBargeIn = opts?.allowVoiceBargeIn ?? true;
-    this.postTtsCooldownMs = opts?.postTtsCooldownMs ?? 500;
+    this.postTtsCooldownMs = opts?.postTtsCooldownMs ?? 220;
     this.transcribingTimeoutMs = opts?.transcribingTimeoutMs ?? TRANSCRIBING_WATCHDOG_MS;
     this.thinkingTimeoutMs = opts?.thinkingTimeoutMs ?? THINKING_WATCHDOG_MS;
     this.speakingTimeoutMs = opts?.speakingTimeoutMs ?? SPEAKING_WATCHDOG_MS;
@@ -103,6 +103,12 @@ export class LiveVoicePipeline {
 
   private clearBargeInBuffer(): void { this.bargeInFrames = 0; this.bargeInQuietFrames = 0; this.bargeInChunks = []; this.bargeInBytes = 0; }
   private clearWatchdog(): void { if (this.activeWatchdog) { clearTimeout(this.activeWatchdog); this.activeWatchdog = null; } }
+
+  extendThinkingWatchdog(ms = 25_000): boolean {
+    if (this.stopped || this.turnStage !== 'thinking') return false;
+    this.armWatchdog('thinking', Math.max(1000, ms), this.turnGeneration);
+    return true;
+  }
 
   private armWatchdog(stage: 'transcribing' | 'thinking' | 'speaking', timeoutMs: number, gen: number): void {
     this.clearWatchdog();
@@ -131,8 +137,10 @@ export class LiveVoicePipeline {
   pushPcm(chunk: Buffer | Int16Array, nowMs = Date.now()): void {
     if (this.stopped) return;
     const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk.buffer, chunk.byteOffset, chunk.byteLength);
-    const busy = this.ttsActive || this.tts.isSpeaking() || nowMs < this.ttsMuteUntilMs || this.turnStage !== 'idle';
+    const inCooldown = !this.ttsActive && !this.tts.isSpeaking() && this.turnStage === 'idle' && nowMs < this.ttsMuteUntilMs;
+    const busy = this.ttsActive || this.tts.isSpeaking() || inCooldown || this.turnStage !== 'idle';
     if (busy) {
+      if (inCooldown) this.vad.bufferPreRoll(buf);
       if (!this.allowVoiceBargeIn) { this.clearBargeInBuffer(); return; }
       const rms = computeChunkRms(buf);
       if (rms >= BARGE_IN_RMS_THRESHOLD) {

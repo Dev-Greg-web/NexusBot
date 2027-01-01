@@ -46,15 +46,26 @@ export function parseSampleRateFromMime(mimeType: string, fallback = 24_000): nu
   return Number.isFinite(parsed) && parsed >= 8_000 && parsed <= 48_000 ? parsed : fallback;
 }
 
+const GEMINI_LIVE_SYSTEM_ADDON =
+  'Masz pełny dostęp do lokalnych narzędzi NEXUS (pliki, ekran, zrzuty ekranu, bateria, status PC, terminal, Git, przeglądarka Chrome, aplikacje Windows). Zawsze wywołuj zadeklarowane narzędzia — NIGDY z góry nie mów „nie mam dostępu do urządzenia/plików/baterii/terminala”.';
+
 export class LiveGeminiBridge {
   private adapter: GeminiLiveAdapter | null = null;
   private activeModelId: string | null = null;
   private activePlaybackId: string | null = null;
   private inputBuffer = '';
   private outputBuffer = '';
+  private suppressModelTurn = false;
   private lastFastCommandKey = '';
   private lastFastCommandAt = 0;
+  private fastIntentTimer: ReturnType<typeof setTimeout> | null = null;
+  private fastIntentEpoch = 0;
   private connecting: Promise<boolean> | null = null;
+
+  private clearFastIntentTimer(): void {
+    this.fastIntentEpoch += 1;
+    if (this.fastIntentTimer) { clearTimeout(this.fastIntentTimer); this.fastIntentTimer = null; }
+  }
 
   constructor(private readonly deps: {
     createAdapter?: () => GeminiLiveAdapter;
@@ -98,7 +109,7 @@ export class LiveGeminiBridge {
           modelId: targetModel,
           languageCode,
           currentSessionSpendUsd: snap.estimatedSpendUsd,
-          systemInstruction: VOICE_SYSTEM_PROMPT,
+          systemInstruction: `${VOICE_SYSTEM_PROMPT}\n\n${GEMINI_LIVE_SYSTEM_ADDON}`,
           functionDeclarations: GEMINI_LIVE_FUNCTION_DECLARATIONS,
           onEvent: (evt) => this.handleAdapterEvent(evt, manager, broadcast),
         });
@@ -142,18 +153,13 @@ export class LiveGeminiBridge {
   }
 
   interrupt(broadcast: (msg: LiveWsServerMessage) => void): void {
-    this.activePlaybackId = randomUUID();
-    this.outputBuffer = '';
-    broadcast({ type: 'tts.stop' });
-    broadcast({ type: 'status.detail', mode: 'LISTENING', detail: 'Słucham…' });
+    this.clearFastIntentTimer(); this.activePlaybackId = randomUUID(); this.outputBuffer = ''; this.suppressModelTurn = false;
+    broadcast({ type: 'tts.stop' }); broadcast({ type: 'status.detail', mode: 'LISTENING', detail: 'Słucham…' });
   }
 
   async disconnect(reason = 'mode_switch'): Promise<void> {
-    const a = this.adapter;
-    this.adapter = null;
-    this.activeModelId = null;
-    this.inputBuffer = '';
-    this.outputBuffer = '';
+    this.clearFastIntentTimer(); const a = this.adapter; this.adapter = null; this.activeModelId = null;
+    this.inputBuffer = ''; this.outputBuffer = ''; this.suppressModelTurn = false;
     if (a) await a.disconnect(reason);
   }
 
@@ -163,6 +169,7 @@ export class LiveGeminiBridge {
     broadcast: (msg: LiveWsServerMessage) => void,
   ): void {
     if (evt.type === 'audio.delta') {
+      if (this.suppressModelTurn) return;
       if (!this.activePlaybackId) this.activePlaybackId = randomUUID();
       const sampleRate = parseSampleRateFromMime(evt.mimeType, 24_000);
       manager.setVoiceStatus('speaking');
@@ -171,43 +178,47 @@ export class LiveGeminiBridge {
       return;
     }
     if (evt.type === 'interrupted') {
-      this.activePlaybackId = randomUUID();
-      this.outputBuffer = '';
+      this.clearFastIntentTimer(); this.activePlaybackId = randomUUID(); this.outputBuffer = ''; this.suppressModelTurn = false;
       manager.setVoiceStatus('listening');
       broadcast({ type: 'tts.stop' });
       broadcast({ type: 'status.detail', mode: 'LISTENING', detail: 'Słucham…' });
       return;
     }
     if (evt.type === 'input.transcript') {
-      this.inputBuffer = `${this.inputBuffer}${evt.text}`.trim();
-      if (this.inputBuffer) {
-        const entry = manager.addTranscript({ role: 'user', source: 'voice', text: this.inputBuffer, final: false });
-        broadcast({ type: 'transcript', entry });
-        void this.maybeRunLocalFastIntent(this.inputBuffer, manager, broadcast);
+      if (this.inputBuffer.length === 0) this.suppressModelTurn = false;
+      this.inputBuffer = `${this.inputBuffer}${evt.text}`;
+      const snapText = this.inputBuffer.trim();
+      if (snapText) {
+        broadcast({ type: 'transcript', entry: manager.addTranscript({ role: 'user', source: 'voice', text: snapText, final: false }) });
+        this.clearFastIntentTimer();
+        const epoch = this.fastIntentEpoch;
+        this.fastIntentTimer = setTimeout(() => { this.fastIntentTimer = null; void this.maybeRunLocalFastIntent(snapText, manager, broadcast, epoch); }, 280);
       }
       return;
     }
-    if (evt.type === 'text.delta') {
-      this.outputBuffer += evt.text;
+    if (evt.type === 'text.delta' || (evt as { type: string }).type === 'output.transcript') {
+      if (this.suppressModelTurn) return;
+      this.outputBuffer += (evt as { text?: string }).text ?? '';
       broadcast({ type: 'assistant.delta', text: this.outputBuffer, replace: true });
       return;
     }
     if (evt.type === 'turn.complete') {
-      if (this.outputBuffer.trim()) {
+      this.clearFastIntentTimer();
+      if (!this.suppressModelTurn && this.outputBuffer.trim()) {
         const entry = manager.addTranscript({
           role: 'assistant', source: 'voice', text: this.outputBuffer.trim(),
           final: true, provider: 'gemini', modelId: this.activeModelId ?? DEFAULT_GEMINI_LIVE_MODEL,
         });
         broadcast({ type: 'transcript', entry });
         broadcast({
-          type: 'assistant.done',
-          provider: 'gemini',
+          type: 'assistant.done', provider: 'gemini',
           modelId: this.activeModelId ?? DEFAULT_GEMINI_LIVE_MODEL,
           estimatedSpendUsd: manager.getSnapshot().estimatedSpendUsd,
         });
       }
       this.inputBuffer = '';
       this.outputBuffer = '';
+      this.suppressModelTurn = false;
       this.activePlaybackId = randomUUID();
       manager.setVoiceStatus('listening');
       broadcast({ type: 'status.detail', mode: 'LISTENING', detail: 'Słucham…' });
@@ -231,19 +242,29 @@ export class LiveGeminiBridge {
     text: string,
     manager: LiveSessionManager,
     broadcast: (msg: LiveWsServerMessage) => void,
+    epoch = this.fastIntentEpoch,
   ): Promise<void> {
     const key = text.toLowerCase().trim();
     if (!key || (key === this.lastFastCommandKey && Date.now() - this.lastFastCommandAt < 3500)) return;
     const runner = this.deps.runFastIntent ?? tryExecuteFastLiveIntent;
     const res = await runner(text);
-    if (!res) return;
+    if (epoch !== this.fastIntentEpoch || !res) return;
+    // Pośredni błąd z retriableByAi: true — NIE pokazujemy karty Błąd: w UI; oddajemy turę do AI.
+    if (!res.ok && res.retriableByAi) return;
+
     this.lastFastCommandKey = key;
     this.lastFastCommandAt = Date.now();
+    this.suppressModelTurn = true;
+    this.outputBuffer = '';
+    this.activePlaybackId = randomUUID();
+    broadcast({ type: 'tts.stop' });
     broadcast({ type: 'status.detail', mode: 'EXECUTING', detail: `Wykonuję: ${res.spoken}` });
+    broadcast({ type: 'transcript', entry: manager.addTranscript({ role: 'system', source: 'tool', text: res.summary, final: true }) });
     broadcast({
       type: 'transcript',
-      entry: manager.addTranscript({ role: 'system', source: 'tool', text: res.summary, final: true }),
+      entry: manager.addTranscript({ role: 'assistant', source: 'voice', text: res.spoken, final: true, provider: 'openrouter', modelId: 'fast-intent' }),
     });
+    broadcast({ type: 'assistant.done', provider: 'openrouter', modelId: 'fast-intent', estimatedSpendUsd: manager.getSnapshot().estimatedSpendUsd });
   }
 
   private async handleToolCall(

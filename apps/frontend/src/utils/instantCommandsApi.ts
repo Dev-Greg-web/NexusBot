@@ -21,9 +21,28 @@ export interface CustomInstantCommand {
 }
 
 export interface IndexedAppItem {
+  id?: string;
   name: string;
   target: string;
-  source: 'alias' | 'start_menu';
+  source: 'alias' | 'start_menu' | 'desktop' | 'registry' | 'uwp';
+  enabled?: boolean;
+  customAliases?: string[];
+}
+
+export interface AppCatalogStats {
+  consentGranted: boolean;
+  lastScannedAt: string | null;
+  totalApps: number;
+  activeApps: number;
+  offlineCommandsCount: number;
+  countsBySource: Record<'alias' | 'start_menu' | 'desktop' | 'registry' | 'uwp', number>;
+}
+
+export interface AppCatalogResponse {
+  ok: boolean;
+  stats?: AppCatalogStats;
+  apps: IndexedAppItem[];
+  error?: string;
 }
 
 export interface StepRunResult {
@@ -54,6 +73,48 @@ export async function fetchIndexedAppsApi(): Promise<IndexedAppItem[]> {
   if (!res.ok) return [];
   const data = (await res.json()) as { apps?: IndexedAppItem[] };
   return data.apps ?? [];
+}
+
+export async function fetchAppCatalogApi(): Promise<AppCatalogResponse> {
+  const res = await apiFetch('/api/instant-commands/catalog');
+  if (!res.ok) return { ok: false, apps: [], error: `HTTP ${res.status}` };
+  return (await res.json()) as AppCatalogResponse;
+}
+
+export async function scanAppCatalogApi(grantConsent: boolean): Promise<AppCatalogResponse> {
+  const res = await apiFetch('/api/instant-commands/catalog/scan', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ grantConsent }),
+  });
+  return (await res.json()) as AppCatalogResponse;
+}
+
+export async function revokeAppCatalogApi(): Promise<AppCatalogResponse> {
+  const res = await apiFetch('/api/instant-commands/catalog/revoke', { method: 'POST' });
+  return (await res.json()) as AppCatalogResponse;
+}
+
+export async function updateCatalogAppApi(payload: {
+  id: string;
+  enabled?: boolean;
+  aliases?: string[];
+}): Promise<AppCatalogResponse> {
+  const res = await apiFetch('/api/instant-commands/catalog/app', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  return (await res.json()) as AppCatalogResponse;
+}
+
+export async function testOpenCatalogAppApi(query: string): Promise<{ ok: boolean; summary: string }> {
+  const res = await apiFetch('/api/instant-commands/catalog/test-open', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query }),
+  });
+  return (await res.json()) as { ok: boolean; summary: string };
 }
 
 export async function saveInstantCommandApi(

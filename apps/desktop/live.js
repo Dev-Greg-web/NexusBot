@@ -102,7 +102,7 @@
     const base = 136;
     const drawerH = drawerOpen ? Math.min(340, Math.max(220, els.drawer.scrollHeight || 276)) : 0;
     const cardsVisible = store.getState().cards.filter((c) => !dismissedCardIds.has(c.id)).length;
-    const cardsH = cardsVisible > 0 ? Math.min(220, cardsVisible * 48 + 12) : 0;
+    const cardsH = cardsVisible > 0 ? Math.min(280, Math.max(56, (els.cards.scrollHeight || 0) + 18)) : 0;
     void api?.setHeight?.(base + drawerH + cardsH);
   }
 
@@ -122,7 +122,7 @@
     if (visibleCount !== renderedCardCount) {
       renderedCardCount = visibleCount;
       if (visibleCount > 0) els.cards.scrollTop = els.cards.scrollHeight;
-      syncWindowHeight();
+      requestAnimationFrame(() => syncWindowHeight());
     }
   }
 
@@ -179,6 +179,7 @@
       }
       return;
     }
+    if (msg.type === 'hotkey.barge_in') { triggerBargeIn(msg.reason || 'global_hotkey_alt_s'); return; }
     if (msg.type === 'tts.stop') { audioEngine.stopAllPlayback(); statusDetailOverride = ''; render(store.getState()); return; }
     if (msg.type === 'tts.audio_pcm' && msg.dataBase64) {
       audioEngine.enqueuePcm24k(msg.dataBase64, msg.sampleRate || 24000);

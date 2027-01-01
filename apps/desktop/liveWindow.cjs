@@ -52,6 +52,7 @@ function createLiveWindow(opts = {}) {
   const {
     BrowserWindow,
     screen,
+    globalShortcut,
     onClosed,
     htmlPath = path.join(__dirname, 'live.html'),
     preloadPath = path.join(__dirname, 'live-preload.cjs'),
@@ -61,6 +62,26 @@ function createLiveWindow(opts = {}) {
   let interactive = true;
   let lastAnchor = null;
   let lastHeight = LIVE_HEIGHT;
+  let bargeInHotkeyRegistered = false;
+
+  function registerBargeInHotkey() {
+    if (!globalShortcut || bargeInHotkeyRegistered) return;
+    try {
+      const ok = globalShortcut.register('Alt+S', () => {
+        if (!isAlive(win)) return;
+        send('live:event', { type: 'hotkey.barge_in', reason: 'global_hotkey_alt_s' });
+      });
+      bargeInHotkeyRegistered = Boolean(ok);
+    } catch {
+      bargeInHotkeyRegistered = false;
+    }
+  }
+
+  function unregisterBargeInHotkey() {
+    if (!globalShortcut || !bargeInHotkeyRegistered) return;
+    try { globalShortcut.unregister('Alt+S'); } catch {}
+    bargeInHotkeyRegistered = false;
+  }
 
   function applyIgnoreMouse(ignore) {
     if (!isAlive(win) || typeof win.setIgnoreMouseEvents !== 'function') return;
@@ -80,6 +101,7 @@ function createLiveWindow(opts = {}) {
       win.show?.();
     }
     send('live:event', { type: 'skydive.enter' });
+    registerBargeInHotkey();
   }
 
   function openOrRestore(openOpts = {}) {
@@ -135,6 +157,7 @@ function createLiveWindow(opts = {}) {
     win.once?.('ready-to-show', () => showWindow(shouldFocus));
     win.on?.('closed', () => {
       win = null;
+      unregisterBargeInHotkey();
       if (typeof onClosed === 'function') onClosed();
     });
     win.loadFile?.(htmlPath);
@@ -156,11 +179,13 @@ function createLiveWindow(opts = {}) {
 
   function hide() {
     if (!isAlive(win)) return false;
+    unregisterBargeInHotkey();
     win.hide?.();
     return true;
   }
 
   function close() {
+    unregisterBargeInHotkey();
     if (!isAlive(win)) { win = null; return; }
     try { win.close?.(); } finally { win = null; }
   }

@@ -1,3 +1,4 @@
+import { dispatchOfflineCategories } from '../desktop/offlineCommandDispatcher.ts';
 import { executeCustomInstantCommand, matchCustomInstantCommand } from '../desktop/customInstantCommands.ts';
 import { executePolishInstantCommands } from '../desktop/polishInstantCommands.ts';
 import { getDatabase } from '../../shared/database/db/connection.ts';
@@ -13,6 +14,9 @@ export interface FastIntentResult {
   ok: boolean;
   summary: string;
   spoken: string;
+  errorCode?: string;
+  retriableByAi?: boolean;
+  attemptedAction?: string;
 }
 
 const COMPOUND_RE = /\b(i\s+(?:otwórz|zamknij|włącz|puść|znajdź|wyszukaj|przełącz|kliknij|wpisz|zatrzymaj|ustaw|podgłośnij|ścisz)|a\s+potem|następnie|później|oraz)\b/i;
@@ -28,6 +32,8 @@ const ORDINAL_MAP: Record<string, number> = {
 function cleanReply(summary: string): string {
   return summary.replace(/\nWidoczne elementy:[\s\S]*$/i, '').split('\n')[0]?.trim() || 'Gotowe.';
 }
+
+const CLICK_TEXT_INTENT_RE = /^(?:wejd[źz]\s+(?:do|w)\s+(?:notatnika|notatnik|projektu|projekt|folderu|folder)?\s*|otw[óo]rz\s+(?:mi\s+)?(?:notatnik|notatnika|projekt)\s+|kliknij\s+(?:w\s+|na\s+)?)(.+)$/i;
 
 /**
  * Wykonuje jednoznaczne, proste komendy głosowe w 0 ms bez zużycia tokenów LLM.
@@ -48,6 +54,40 @@ export async function tryExecuteFastLiveIntent(rawText: string): Promise<FastInt
     };
   }
 
+  // 1b. Bezpośrednie wejście/kliknięcie w aktywnej karcie Chrome (np. "wejdź do notatnika Fizyka KL7", "kliknij Fizyka KL7")
+  const trimmedRaw = rawText.trim().replace(/[.!?]+$/g, '').trim();
+  if (trimmedRaw && trimmedRaw.length <= 90 && !COMPOUND_RE.test(trimmedRaw) && !parseDeterministicUrlIntent(rawText)) {
+    const clickMatch = CLICK_TEXT_INTENT_RE.exec(trimmedRaw);
+    const clickTarget = clickMatch?.[1]?.trim().replace(/^["'„”]+|["'„”]+$/g, '').trim();
+    if (clickTarget && clickTarget.length >= 2 && !/^(?:notatnik|notatnika|chrome|przegl[ąa]dark[ęea]|stron[ęea]|kart[ęea])$/i.test(clickTarget)) {
+      const res = await cdpBrowserAction('browser_click_text', { text: clickTarget });
+      if (res.ok) {
+        const spoken = `Gotowe, otworzyłem ${clickTarget}.`;
+        return { matched: true, toolName: 'browser_click_text', args: { text: clickTarget }, ok: true, summary: res.summary, spoken };
+      }
+      // Nie udało się kliknąć deterministycznie — przepuść dalej do liveToolBrain (browser_read_page / visual_click)
+      return null;
+    }
+  }
+
+  // 1c. Dispatcher kategorii offline 1–10 (0 LLM: NEXUS, utility, schowek, pliki, Chrome CDP, okna, pulpity, system, status, media)
+  const extRes = await dispatchOfflineCategories(rawText);
+  if (extRes) {
+    return {
+      matched: true,
+      toolName: extRes.ok ? extRes.action : extRes.attemptedAction,
+      args: { durationMs: extRes.durationMs },
+      ok: extRes.ok,
+      summary: extRes.reply,
+      spoken: extRes.reply,
+      ...(!extRes.ok ? {
+        errorCode: extRes.errorCode,
+        retriableByAi: extRes.retriableByAi,
+        attemptedAction: extRes.attemptedAction,
+      } : {}),
+    };
+  }
+
   // 2. Wbudowane Polskie Instant Commands (multi-komendy, Windows Direct Control + CDP, 0 LLM)
   const polishRes = await executePolishInstantCommands(rawText);
   if (polishRes) {
@@ -56,8 +96,13 @@ export async function tryExecuteFastLiveIntent(rawText: string): Promise<FastInt
       toolName: 'polish_instant_command',
       args: { actions: polishRes.actions, durationMs: polishRes.durationMs },
       ok: polishRes.ok,
-      summary: `${polishRes.summary} (${polishRes.durationMs} ms)`,
+      summary: polishRes.summary,
       spoken: polishRes.spoken,
+      ...(polishRes.errorCode ? {
+        errorCode: polishRes.errorCode,
+        retriableByAi: polishRes.retriableByAi,
+        attemptedAction: polishRes.attemptedAction,
+      } : {}),
     };
   }
 
