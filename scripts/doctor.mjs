@@ -85,6 +85,30 @@ addRow(
   ollama.ok ? '' : 'Opcjonalne — uruchom Ollama lokalnie jeśli chcesz fallback offline.',
 );
 
+// 6b. AntiGravity CLI (agy)
+const agyVer = runVersion('agy', ['--version']);
+if (!agyVer) {
+  addRow('AntiGravity CLI (agy)', 'WARN', 'brak w PATH', 'Opcjonalne — zainstaluj AntiGravity CLI jeśli chcesz osobną pulę konta.');
+} else {
+  let agyModels = '';
+  try {
+    agyModels = execFileSync('agy', ['models'], { encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  } catch (err) {
+    const stderr = err?.stderr ? String(err.stderr).trim() : '';
+    addRow('AntiGravity CLI (agy)', 'WARN', `${agyVer} (niezalogowany / błąd models)`, stderr.slice(0, 80) || 'Uruchom: agy login');
+    agyModels = null;
+  }
+  if (agyModels !== null) {
+    const count = agyModels.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('Available') && !l.startsWith('---')).length;
+    addRow(
+      'AntiGravity CLI (agy)',
+      count > 0 ? 'OK' : 'WARN',
+      count > 0 ? `${agyVer} (${count} modeli)` : `${agyVer} (0 modeli)`,
+      count > 0 ? '' : 'Zaloguj się przez: agy login',
+    );
+  }
+}
+
 // 7. Vault metadata ONLY (zero secrets printed!)
 const vaultPath = process.env.NEXUS_SECRETS_PATH || path.join(ROOT, '.nexus-secrets.enc.json');
 if (!existsSync(vaultPath)) {

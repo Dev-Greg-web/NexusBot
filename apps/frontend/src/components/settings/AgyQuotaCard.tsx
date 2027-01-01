@@ -67,12 +67,30 @@ export function AgyQuotaCard() {
   };
 
   if (!status || !draft) {
+    if (busy === 'load') {
+      return (
+        <div className="rounded-2xl border border-[var(--nx-border)] bg-[var(--nx-surface)] p-4 text-[12px] text-[var(--nx-text-muted)]">
+          <span className="inline-flex items-center gap-2">
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            Ładowanie ustawień AntiGravity CLI (agy)...
+          </span>
+        </div>
+      );
+    }
     return (
-      <div className="rounded-2xl border border-[var(--nx-border)] bg-[var(--nx-surface)] p-4 text-[12px] text-[var(--nx-text-muted)]">
+      <div className="rounded-2xl border border-rose-500/35 bg-rose-500/10 p-4 text-[12px] text-rose-200 flex flex-wrap items-center justify-between gap-2">
         <span className="inline-flex items-center gap-2">
-          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          Ładowanie ustawień AntiGravity CLI (agy)...
+          <XCircle className="h-4 w-4 shrink-0" />
+          {feedback?.text || 'Nie udało się wczytać ustawień AntiGravity CLI (agy).'}
         </span>
+        <button
+          type="button"
+          onClick={() => void load()}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-rose-400/40 bg-rose-500/15 px-3 py-1.5 text-[11.5px] font-medium text-rose-100 hover:bg-rose-500/25"
+        >
+          <RotateCcw className="h-3.5 w-3.5" />
+          Ponów
+        </button>
       </div>
     );
   }

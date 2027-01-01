@@ -220,9 +220,11 @@ async function main() {
       } else failedTabs.push(`${tab}(brak)`);
     }
     const betaToggle = page.getByLabel(/Pokaż funkcje eksperymentalne/i).first();
-    if (await betaToggle.count()) await betaToggle.check();
-    await sleep(200);
-    record('Ustawienia (5 zakładek + przełącznik Beta)', failedTabs.length === 0, failedTabs.length === 0 ? 'wszystkie 5 zakładek OK + włączono Beta' : `błąd: ${failedTabs.join(', ')}`);
+    const betaFound = (await betaToggle.count()) > 0;
+    if (betaFound) await betaToggle.check({ force: true });
+    await sleep(300);
+    const betaChecked = betaFound && (await betaToggle.isChecked().catch(() => false));
+    record('Ustawienia (5 zakładek + przełącznik Beta)', failedTabs.length === 0 && betaChecked, failedTabs.length === 0 && betaChecked ? 'wszystkie 5 zakładek OK + włączono Beta' : `błąd: tabs=[${failedTabs.join(', ')}], betaFound=${betaFound}, betaChecked=${betaChecked}`);
     await page.keyboard.press('Escape');
     await sleep(250);
 

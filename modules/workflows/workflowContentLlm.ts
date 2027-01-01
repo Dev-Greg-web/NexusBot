@@ -51,11 +51,11 @@ export async function runHedgedRouterText(opts: {
           {
             botId: opts.botId,
             botName: opts.botName,
-            mode: 'manual',
+            mode: 'auto_fallback',
             primary: candidate,
             fallbacks: [],
             freePoolIds: [],
-            useOpenRouterFreeAuto: false,
+            useOpenRouterFreeAuto: true,
             params: {
               temperature: opts.temperature ?? 0.3,
               maxTokens: opts.maxTokens ?? 4096,

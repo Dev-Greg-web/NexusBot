@@ -158,8 +158,8 @@ function writeStore(store: AgyQuotaStoreFile): void {
 }
 
 export function isAgyQuotaError(message: string, status?: number): boolean {
-  if (status === 429) return true;
-  return /\b429\b|quota|rate.?limit|resource_exhausted|too many requests|limit exceeded/i.test(message);
+  if (status === 402 || status === 403 || status === 413 || status === 429) return true;
+  return /\b(?:402|403|413|429)\b|quota|rate.?limit|daily limit|resource_exhausted|too many requests|limit exceeded|try again later|currently not signed in|not signed in|unauthorized/i.test(message);
 }
 
 export function getAgyQuotaSettings(nowMs = Date.now()): AgyQuotaSettings {

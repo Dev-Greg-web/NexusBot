@@ -238,7 +238,11 @@ export async function resolveCandidates(req: CandidateResolutionInput, maxAttemp
   const guarded = await applyLiveCostGuard(pool, req.liveCostGuard);
   const available = skipGroqIfOversized(applyModelExclusions(guarded, req.excludeModelKeys), req.messages);
   if (available.length === 0) {
-    throw new ProviderCallError('All fallback models were exhausted or unsuitable for this tool task.', false);
+    throw new ProviderCallError(
+      'Wyczerpano limity na wszystkich aktywnych kontach AI. Sprawdź limity w Ustawienia → AI Providers lub uruchom lokalną Ollamę.',
+      false,
+      429,
+    );
   }
   const primaryNorm = normalizeModelRef(req.primary);
   const primaryKey = primaryNorm ? `${primaryNorm.provider}:${primaryNorm.modelId}` : null;

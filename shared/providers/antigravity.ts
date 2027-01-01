@@ -105,15 +105,17 @@ export interface AntigravityInvocation {
 }
 
 /**
- * Builds an agy CLI invocation that NEVER passes long prompts as argv strings
- * (avoiding Windows `spawn ENAMETOOLONG` when system context + history exceed ~32 KB).
+ * Builds an agy CLI 1.6.7 non-interactive invocation that passes prompts via
+ * stdin (stream-json NDJSON) so long system context + history never trigger
+ * Windows `spawn ENAMETOOLONG`.
  */
 export function buildAntigravityInvocation(prompt: string, modelId?: string): AntigravityInvocation {
-  const args = ['--input-format', 'text', '--output-format', 'text'];
+  const args = ['--input-format', 'stream-json', '--output-format', 'stream-json'];
   if (modelId && modelId !== 'default') {
     args.push('--model', modelId);
   }
-  return { args, stdinPayload: prompt };
+  const stdinPayload = `${JSON.stringify({ event: 'user', message: { role: 'user', content: prompt } })}\n`;
+  return { args, stdinPayload };
 }
 
 export async function testAntigravityConnection(): Promise<TestConnectionResult> {

@@ -13,6 +13,7 @@ import {
 } from './completion.ts';
 import { buildGeminiThinkingConfig, isGeminiThinkingModel, resolveProviderEffort, shouldOmitGeminiSamplingParams, type ReasoningEffort } from './effortMapping.ts';
 import { buildAntigravityInvocation } from './antigravity.ts';
+import { classifyAgyErrorStatus, parseAgyStreamJsonLine } from './antigravityStreamParser.ts';
 import {
   classifyHttpError, isRetryableHttpStatus, ProviderCallError, readApiErrorMessage, readSseLines,
 } from './sse.ts';
@@ -336,57 +337,91 @@ export async function streamAntigravity(
   if (process.env.NEXUS_RUNTIME_MODE?.trim().toLowerCase() === 'cloud') {
     throw new ProviderCallError('unavailable_in_cloud: AntiGravity CLI (agy) is disabled in cloud mode.', false, 503);
   }
+  if (signal.aborted) {
+    throw abortFailure(signal, 'Antigravity', modelId);
+  }
   const effortPlan = resolveProviderEffort('antigravity', modelId, requestedEffort);
   console.log(`[antigravity] model=${modelId} effort=${effortPlan.effectiveEffort} supported=${effortPlan.supported} mode=${effortPlan.mode}`);
   const prompt = messages
     .map((m) => `${m.role === 'system' ? 'System' : m.role === 'assistant' ? 'Assistant' : 'User'}: ${m.content}`)
     .join('\n\n');
 
+  const HARD_TIMEOUT_MS = 90_000;
   return new Promise<StreamResult>((resolve, reject) => {
     const { args, stdinPayload } = buildAntigravityInvocation(prompt, modelId);
     const child = spawn('agy', args, { stdio: ['pipe', 'pipe', 'pipe'], env: buildSanitizedProcessEnv() });
     child.stdin.on('error', () => { /* ignore EPIPE if agy exits early */ });
     child.stdin.end(stdinPayload, 'utf8');
     let stderr = '';
+    let stdoutBuf = '';
+    let streamError = '';
+    let usage: StreamResult['usage'];
     const MAX_STDERR = 64 * 1024;
     let settled = false;
 
+    const cleanup = () => {
+      clearTimeout(timeoutId);
+      signal.removeEventListener('abort', onAbort);
+    };
+    const timeoutId = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      killProcessTreeSafe(child);
+      reject(new ProviderCallError('Antigravity CLI request timed out (90s).', true, 504, undefined, 'timeout'));
+    }, HARD_TIMEOUT_MS);
+    timeoutId.unref?.();
+
     const onAbort = () => {
-      if (!settled) {
-        settled = true;
-        killProcessTreeSafe(child);
-        const reasonText = String((signal as AbortSignal & { reason?: unknown }).reason ?? '');
-        const isTimeout = /timeout|timed\s*out/i.test(reasonText);
-        if (isTimeout) {
-          reject(new ProviderCallError('Antigravity CLI request timed out.', true, undefined, undefined, 'timeout'));
-        } else {
-          reject(new ProviderCallError('Antigravity CLI request cancelled.', false, undefined, undefined, 'cancelled'));
-        }
-      }
+      if (settled) return;
+      settled = true;
+      cleanup();
+      killProcessTreeSafe(child);
+      const reasonText = String((signal as AbortSignal & { reason?: unknown }).reason ?? '');
+      const isTimeout = /timeout|timed\s*out/i.test(reasonText);
+      reject(new ProviderCallError(isTimeout ? 'Antigravity CLI request timed out.' : 'Antigravity CLI request cancelled.', isTimeout, undefined, undefined, isTimeout ? 'timeout' : 'cancelled'));
     };
     signal.addEventListener('abort', onAbort, { once: true });
 
+    const handleLine = (line: string) => {
+      const ev = parseAgyStreamJsonLine(line);
+      if (ev?.textDelta) onDelta(ev.textDelta);
+      if (ev?.error) streamError = ev.error;
+      if (ev?.usage) usage = ev.usage;
+    };
+
     child.stdout.on('data', (chunk: Buffer) => {
-      const text = chunk.toString('utf8');
-      if (text) onDelta(text);
+      stdoutBuf += chunk.toString('utf8');
+      let nl = stdoutBuf.indexOf('\n');
+      while (nl >= 0) {
+        handleLine(stdoutBuf.slice(0, nl));
+        stdoutBuf = stdoutBuf.slice(nl + 1);
+        nl = stdoutBuf.indexOf('\n');
+      }
     });
     child.stderr.on('data', (chunk: Buffer) => {
       if (stderr.length < MAX_STDERR) stderr += chunk.toString('utf8');
     });
     child.on('error', () => {
-      signal.removeEventListener('abort', onAbort);
+      cleanup();
       if (!settled) {
         settled = true;
-        reject(new ProviderCallError('Official agy CLI could not be started.', false));
+        reject(new ProviderCallError('Official agy CLI could not be started.', true));
       }
     });
     child.on('close', (code) => {
-      signal.removeEventListener('abort', onAbort);
+      cleanup();
+      if (stdoutBuf.trim()) handleLine(stdoutBuf);
       if (settled) return;
       settled = true;
       const finishReason = normalizeAntigravityExit(code, false);
-      if (code === 0) resolve({ finishReason, rawFinishReason: 'exit_0', truncated: false });
-      else reject(new ProviderCallError(stderr.trim() || `agy exited with code ${code}.`, code !== 1));
+      if (code === 0 && !streamError) {
+        resolve({ finishReason, rawFinishReason: 'exit_0', truncated: false, ...(usage ? { usage } : {}) });
+        return;
+      }
+      const msg = streamError || stderr.trim() || `agy exited with code ${code}.`;
+      const inferredStatus = classifyAgyErrorStatus(`${streamError}\n${stderr}`);
+      reject(new ProviderCallError(msg, true, inferredStatus));
     });
   });
 }

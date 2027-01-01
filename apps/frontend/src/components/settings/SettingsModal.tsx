@@ -228,7 +228,7 @@ export function SettingsModal({ isOpen, onClose, initialTab = 'providers', updat
             {tab === 'voice' && <VoiceSettingsTab />}
             {tab === 'commands' && <InstantCommandsTab />}
             {tab === 'chat' && <ChatCompactionSettingsTab />}
-            {tab === 'about' && updater && <AboutAppSection updater={updater} />}
+            {tab === 'about' && <AboutAppSection updater={updater} />}
           </div>
         </div>
       </div>

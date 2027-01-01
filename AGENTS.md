@@ -62,3 +62,6 @@ npm run test:fast        # szeroki zestaw (bez prezentacji/acceptance gate)
 npm run build            # build frontendu (Vite)
 npm run build:server     # bundle backendu (esbuild -> dist-server/index.mjs)
 ```
+
+- **Przeglądarka / Testy E2E:** Do testów UI używaj wyłącznie izolowanego headless Chromium (
+pm run verify:real). NIE otwieraj kart w Chrome użytkownika i NIGDY nie zamykaj kart (Ctrl+W / close_tab) w oknie użytkownika.

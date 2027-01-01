@@ -64,6 +64,8 @@ export async function handleAppStudioRoutes(
     const sysPrompt = 'Zwróć wyłącznie kompletny, samodzielny plik HTML5 (z inline CSS i JS, zero TODO/Lorem ipsum) w jednym bloku ```html ... ```. Zachowaj działający stan window.nexusAppStorage jeśli występuje.';
     const userPrompt = `Obecny kod HTML:\n\`\`\`html\n${currentHtml.slice(0, 24_000)}\n\`\`\`\n\nWprowadź zmianę: ${prompt}`;
     let out = '';
+    let routerErrMsg = '';
+    let routerErrKind = '';
     try {
       await routeChatStream(
         {
@@ -77,10 +79,25 @@ export async function handleAppStudioRoutes(
           messages: [{ role: 'system', content: sysPrompt }, { role: 'user', content: userPrompt }],
           params: { temperature: 0.35, maxTokens: 8192 },
         },
-        (ev) => { if (ev.type === 'delta' && ev.text) out += ev.text; },
+        (ev) => {
+          if (ev.type === 'delta' && ev.text) {
+            out = ev.replace ? ev.text : out + ev.text;
+          } else if (ev.type === 'error') {
+            routerErrMsg = ev.message;
+            routerErrKind = ev.failureKind ?? '';
+          }
+        },
       );
     } catch (err) {
       sendJson(res, 502, { error: err instanceof Error ? err.message : 'Błąd generowania AI.' });
+      return true;
+    }
+    if (routerErrMsg && !out.trim()) {
+      const status =
+        routerErrKind === 'http_429' || /\b429\b|wyczerpano limity|quota|rate.?limit/i.test(routerErrMsg)
+          ? 429
+          : 503;
+      sendJson(res, status, { error: routerErrMsg });
       return true;
     }
     const nextHtml = extractHtmlBlock(out);

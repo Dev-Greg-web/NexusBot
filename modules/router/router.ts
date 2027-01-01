@@ -197,6 +197,7 @@ export async function routeChatStream(req: RouteRequest, emit: (event: RouterEve
     const label = `${candidate.provider} / ${candidate.modelId}`;
     const executionId = req.executionId ?? `${candidate.provider}:${candidate.modelId}:${i + 1}`;
     let emittedTokens = false;
+    let emittedChars = 0;
 
     emit({ type: 'phase', phase: 'WAITING_FOR_PROVIDER', provider: candidate.provider, modelId: candidate.modelId });
     if (previousFailed) {
@@ -212,6 +213,7 @@ export async function routeChatStream(req: RouteRequest, emit: (event: RouterEve
       let result = await runObservedCandidate(candidate, candidateMessages, req.params, (text) => {
         if (!emittedTokens && text) firstTokenTtftMs = Date.now() - attemptStartedAt;
         emittedTokens = true;
+        emittedChars += text.length;
         accumulated += text;
         if (replaceNextStream) { replaceNextStream = false; emit({ type: 'delta', text, replace: true }); }
         else emit({ type: 'delta', text });
@@ -376,16 +378,22 @@ export async function routeChatStream(req: RouteRequest, emit: (event: RouterEve
       });
       const blockedSilentDowngrade =
         !candidatePolicy.allowSilentDowngrade && classified.kind === 'timeout';
+      const isShortOrTransportBreak =
+        emittedChars < 80 ||
+        (err instanceof ProviderCallError && (err.failureKind === 'transport_error' || err.failureKind === 'timeout'));
       const canFallback =
         !externalSignal?.aborted &&
         !killSwitch.isStopped() &&
-        !emittedTokens &&
+        (!emittedTokens || isShortOrTransportBreak) &&
         nextUnvisited &&
         !blockedSilentDowngrade &&
         (classified.retryable || classified.isMissingModel || canCrossProviderFallback || isOpenRouterModelBadRequest);
-      if (canFallback) emit({ type: 'phase', phase: 'RECOVERING', provider: candidate.provider, modelId: candidate.modelId });
+      if (canFallback) {
+        if (emittedTokens) replaceNextStream = true;
+        emit({ type: 'phase', phase: 'RECOVERING', provider: candidate.provider, modelId: candidate.modelId });
+      }
       if (!canFallback) {
-        if ((classified.retryable || classified.isMissingModel || isOpenRouterModelBadRequest) && !emittedTokens) {
+        if ((classified.retryable || classified.isMissingModel || isOpenRouterModelBadRequest) && (!emittedTokens || isShortOrTransportBreak)) {
           markCooldown(candidateKey, classified.cooldownReason, cooldownFor());
         }
         const message = previousFailed

@@ -5,11 +5,15 @@ import type { AppUpdaterController } from './useAppUpdater';
 import { formatVersionBadge } from './updaterTypes';
 
 interface AboutAppSectionProps {
-  updater: AppUpdaterController;
+  updater?: AppUpdaterController;
 }
 
 export function AboutAppSection({ updater }: AboutAppSectionProps) {
-  const { updaterState, appInfo, currentVersion, modeLabel, isSupported } = updater;
+  const updaterState = updater?.updaterState ?? { status: 'idle' as const, availableVersion: null, downloadPercent: 0, error: null };
+  const appInfo = updater?.appInfo ?? null;
+  const currentVersion = updater?.currentVersion ?? null;
+  const modeLabel = updater?.modeLabel ?? 'Web';
+  const isSupported = updater?.isSupported ?? false;
   const [showExperimental, setShowExperimental] = useExperimentalFeatures();
   const versionBadge = formatVersionBadge(currentVersion);
   const availableBadge = formatVersionBadge(updaterState.availableVersion);
@@ -42,7 +46,7 @@ export function AboutAppSection({ updater }: AboutAppSectionProps) {
 
           <button
             type="button"
-            onClick={() => updater.openWhatsNew('current')}
+            onClick={() => updater?.openWhatsNew('current')}
             className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.05] px-3.5 py-2 text-[12px] font-semibold text-zinc-100 transition hover:bg-white/[0.1] cursor-pointer"
           >
             <Sparkles className="h-3.5 w-3.5 text-[#34D399]" />
@@ -64,6 +68,7 @@ export function AboutAppSection({ updater }: AboutAppSectionProps) {
           </div>
           <input
             type="checkbox"
+            aria-label="Pokaż funkcje eksperymentalne (Beta)"
             checked={showExperimental}
             onChange={(e) => setShowExperimental(e.target.checked)}
             className="h-4.5 w-4.5 shrink-0 accent-[#10B981] cursor-pointer"
@@ -85,7 +90,7 @@ export function AboutAppSection({ updater }: AboutAppSectionProps) {
 
           <button
             type="button"
-            onClick={() => void updater.checkForUpdates()}
+            onClick={() => void updater?.checkForUpdates()}
             disabled={!isSupported || isChecking || isDownloading}
             className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#10B981] px-3.5 text-[12px] font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer"
           >
@@ -118,14 +123,14 @@ export function AboutAppSection({ updater }: AboutAppSectionProps) {
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => updater.openWhatsNew('preview')}
+                    onClick={() => updater?.openWhatsNew('preview')}
                     className="rounded-lg border border-white/15 px-2.5 py-1 text-[11.5px] text-zinc-200 hover:bg-white/10 cursor-pointer"
                   >
                     Zobacz zmiany
                   </button>
                   <button
                     type="button"
-                    onClick={() => void updater.downloadUpdate()}
+                    onClick={() => void updater?.downloadUpdate()}
                     className="inline-flex items-center gap-1 rounded-lg bg-[#2563EB] px-2.5 py-1 text-[11.5px] font-semibold text-white hover:bg-[#1D4ED8] cursor-pointer"
                   >
                     <Download className="h-3 w-3" />
@@ -144,7 +149,7 @@ export function AboutAppSection({ updater }: AboutAppSectionProps) {
                 <span className="font-medium text-[#34D399]">Aktualizacja {availableBadge} gotowa!</span>
                 <button
                   type="button"
-                  onClick={() => void updater.installUpdate()}
+                  onClick={() => void updater?.installUpdate()}
                   className="rounded-lg bg-[#10B981] px-2.5 py-1 text-[11.5px] font-semibold text-[#062219] hover:bg-[#34D399] cursor-pointer"
                 >
                   Zainstaluj i zrestartuj

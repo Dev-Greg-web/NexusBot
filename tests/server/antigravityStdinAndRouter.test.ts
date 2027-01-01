@@ -15,14 +15,18 @@ describe('Antigravity ENAMETOOLONG fix & Smart Router cooldown/fallback', () => 
     vi.restoreAllMocks();
   });
 
-  it('passes >40,000 char prompts via stdin instead of CLI argv', () => {
+  it('passes >40,000 char prompts via stream-json stdin instead of CLI argv', () => {
     const hugePrompt = 'A'.repeat(45_000);
     const inv = buildAntigravityInvocation(hugePrompt, 'default');
     expect(inv.args.join(' ').length).toBeLessThan(100);
     expect(inv.args).toContain('--input-format');
     expect(inv.args).toContain('--output-format');
-    expect(inv.stdinPayload.length).toBe(45_000);
-    expect(inv.stdinPayload).toBe(hugePrompt);
+    expect(inv.args).toContain('stream-json');
+    const parsed = JSON.parse(inv.stdinPayload.trim());
+    expect(parsed.event).toBe('user');
+    expect(parsed.message?.role).toBe('user');
+    expect(parsed.message?.content.length).toBe(45_000);
+    expect(parsed.message?.content).toBe(hugePrompt);
 
     const withModel = buildAntigravityInvocation(hugePrompt, 'gemini-4-carbon');
     expect(withModel.args).toContain('--model');

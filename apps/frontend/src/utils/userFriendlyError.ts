@@ -24,6 +24,9 @@ export function formatUserFriendlyError(raw: string, modelId?: string): string {
   if (/^this operation was aborted$/i.test(safe) || /timeout|timed out|przekrocz/i.test(safe)) {
     return `Żądanie przekroczyło limit czasu lub zostało przerwane${label}. Kliknij Ponów lub przełącz się na inny model.`;
   }
+  if (/wyczerpano limity na wszystkich|all fallback models were exhausted|no remaining capable free models/i.test(safe)) {
+    return 'Wyczerpano limity na wszystkich aktywnych kontach AI. Sprawdź limity w Ustawienia → AI Providers lub uruchom lokalną Ollamę.';
+  }
   if (/\b429\b|rate.?limit|quota|limit:\s*0/i.test(safe)) {
     return `Przekroczono limit zapytań lub darmowy limit modelu${label}. Poczekaj chwilę albo przełącz się na openrouter/free.`;
   }
