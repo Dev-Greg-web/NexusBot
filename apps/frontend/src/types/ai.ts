@@ -201,6 +201,28 @@ export type RouterStreamEvent =
   | { type: 'tool_step'; step: ThinkingStep }
   | { type: 'delegation'; delegation: DelegationRecord }
   | { type: 'artifact_config_required'; config: ArtifactConfigPayload }
+  | {
+      type: 'compaction';
+      checkpoint: {
+        chatKey: string;
+        agentId: string;
+        lastMessageId: string;
+        summary: string;
+        tokensBefore: number;
+        tokensAfter: number;
+        failedAttempts: number;
+        paused: boolean;
+        updatedAt: string;
+      } | null;
+      tokensBefore: number;
+      tokensAfter: number;
+      savedTokens: number;
+      reductionPct: number;
+      paused: boolean;
+      warning: string | null;
+      estimatedTokens: number;
+      contextWindow: number;
+    }
   | { type: 'delta'; text: string; replace?: boolean }
   | { type: 'done'; provider: ProviderId; modelId: string; finishReason?: string; completionState?: string }
   | { type: 'error'; message: string };

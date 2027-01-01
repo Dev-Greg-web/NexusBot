@@ -26,6 +26,7 @@ import { loadChatContext } from './chatRouteContext.ts';
 import { canPersistAssistantMessage } from './chatRouteHelpers.ts';
 import { createRouteConfig, prepareChatMessages } from './chatRoutePrompt.ts';
 import { tryHandleSlashSkill } from './chatRouteSkills.ts';
+import { maybeAutoCompactForChat } from './chatRouteCompaction.ts';
 
 function sendJson(res: ServerResponse, status: number, payload: unknown): void {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -248,9 +249,21 @@ export async function handleChat(_req: IncomingMessage, res: ServerResponse, bod
         onUpdate: emitDelegation, signal: streamController.signal,
       });
     };
+    const compaction = !isTemporary
+      ? await maybeAutoCompactForChat({
+          db,
+          chatKey,
+          agentId: botId,
+          modelId: primary?.modelId ?? null,
+          messages,
+          emitCompaction: (payload) => emitRaw(payload),
+          signal: streamController.signal,
+        })
+      : { messages, checkpoint: null, compactionResult: null };
+    const effectiveMessages = compaction.messages;
     const recoveryBudget = { used: 0, max: 2 };
     routeConfig.recoveryBudget = recoveryBudget;
-    await routeChatStream({ ...routeConfig, messages, taskId: assistantMessageId, executionId: `chat-${assistantMessageId}`, recoveryBudget }, guardedEmit, streamController.signal);
+    await routeChatStream({ ...routeConfig, messages: effectiveMessages, taskId: assistantMessageId, executionId: `chat-${assistantMessageId}`, recoveryBudget }, guardedEmit, streamController.signal);
     providerRecoveryAttempts = recoveryBudget.used;
 
     if (!accError && !accAborted && !loopHalted && !rawAssistantText.trim() && !accText.trim()) {

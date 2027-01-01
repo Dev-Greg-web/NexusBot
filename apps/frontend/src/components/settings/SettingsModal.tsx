@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AlertCircle, Brain, Cpu, FileUp, Info, Layers, Plug, RefreshCw, Route, SlidersHorizontal, X } from 'lucide-react';
+import { AlertCircle, Brain, Cpu, FileUp, Info, Layers, Link2, MessageSquare, Mic, Plug, RefreshCw, Route, SlidersHorizontal, X, Zap } from 'lucide-react';
 import type { CatalogModel, ProviderId, ProviderStatus } from '../../types/ai';
 import {
   connectProvider,
@@ -17,8 +17,13 @@ import { SmartRouterTab } from './SmartRouterTab';
 import { ConnectorsTab } from './ConnectorsTab';
 import { AboutAppSection } from '../updates/AboutAppSection';
 import type { AppUpdaterController } from '../updates/useAppUpdater';
+import { ChatCompactionSettingsTab } from './ChatCompactionSettingsTab';
+import { VoiceSettingsTab } from './VoiceSettingsTab';
+import { IntegrationsSettingsTab } from './IntegrationsSettingsTab';
+import { CustomEndpointsSection } from './CustomEndpointsSection';
+import { InstantCommandsTab } from './InstantCommandsTab';
 
-export type SettingsTab = 'providers' | 'catalog' | 'router' | 'memory' | 'connectors' | 'dock' | 'about';
+export type SettingsTab = 'providers' | 'catalog' | 'router' | 'memory' | 'connectors' | 'integrations' | 'dock' | 'voice' | 'commands' | 'chat' | 'about';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -139,7 +144,11 @@ export function SettingsModal({ isOpen, onClose, initialTab = 'providers', updat
             {navBtn('router', 'Smart Router', Route)}
             {navBtn('memory', 'Agent Memory', Brain)}
             {navBtn('connectors', 'Connectors', Plug)}
+            {navBtn('integrations', 'Integracje', Link2)}
             {navBtn('dock', 'Dock Settings', SlidersHorizontal)}
+            {navBtn('voice', 'Głos', Mic)}
+            {navBtn('commands', 'Komendy głosowe', Zap)}
+            {navBtn('chat', 'AI / Czat', MessageSquare)}
             {navBtn('about', 'O aplikacji', Info)}
           </nav>
 
@@ -185,6 +194,7 @@ export function SettingsModal({ isOpen, onClose, initialTab = 'providers', updat
                     onTest={(id, key) => testProvider(id, key)}
                   />
                 ))}
+                <CustomEndpointsSection />
               </div>
             )}
 
@@ -211,7 +221,11 @@ export function SettingsModal({ isOpen, onClose, initialTab = 'providers', updat
             {tab === 'router' && <SmartRouterTab />}
             {tab === 'memory' && <AgentMemoryTab />}
             {tab === 'connectors' && <ConnectorsTab />}
+            {tab === 'integrations' && <IntegrationsSettingsTab />}
             {tab === 'dock' && <DockSettingsTab />}
+            {tab === 'voice' && <VoiceSettingsTab />}
+            {tab === 'commands' && <InstantCommandsTab />}
+            {tab === 'chat' && <ChatCompactionSettingsTab />}
             {tab === 'about' && updater && <AboutAppSection updater={updater} />}
           </div>
         </div>

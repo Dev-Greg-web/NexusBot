@@ -13,7 +13,9 @@ import { BotAvatar } from './BotAvatar';
 import { CanvasPanel } from './canvas/CanvasPanel';
 import { ChatHistoryDrawer } from './chat/ChatHistoryDrawer';
 import { ChatMessageItem } from './chat/ChatMessageItem';
+import { CompactionDivider } from './chat/CompactionDivider';
 import { EmptyBotHero } from './chat/EmptyBotHero';
+import { useChatCompaction } from '../hooks/useChatCompaction';
 import { ChatComposer } from './composer/ChatComposer';
 import { OrchestrationPanel } from './orchestrator/OrchestrationPanel';
 import { PersistentButton } from './missions/PersistentButton';
@@ -81,18 +83,11 @@ export function BotWorkspace({
   const [historyRefresh, setHistoryRefresh] = useState(0);
   const [isTaskCenterOpen, setIsTaskCenterOpen] = useState(false);
   const [taskCenterInitialId, setTaskCenterInitialId] = useState<string | null>(null);
+  const compaction = useChatCompaction({ botId: bot?.id ?? null, chatKey: activeChatKey, modelId: selectedModelId, messages });
 
-  useEffect(() => {
-    setCanvasMode(false); setCanvasCode(null); setIsCanvasOpen(false); setIsHistoryOpen(false);
-  }, [bot?.id]);
-
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages.length, isStreaming]);
-
-  useEffect(() => {
-    if (!isStreaming && messages.length > 0) setHistoryRefresh((n) => n + 1);
-  }, [isStreaming, messages.length]);
+  useEffect(() => { setCanvasMode(false); setCanvasCode(null); setIsCanvasOpen(false); setIsHistoryOpen(false); }, [bot?.id]);
+  useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages.length, isStreaming]);
+  useEffect(() => { if (!isStreaming && messages.length > 0) setHistoryRefresh((n) => n + 1); }, [isStreaming, messages.length]);
 
   useEffect(() => {
     const onOpen = (ev: Event) => {
@@ -108,11 +103,7 @@ export function BotWorkspace({
     if (canvasMode && isStreaming) return;
     const last = [...messages].reverse().find((m) => m.role === 'assistant' && !m.error && m.content);
     let html: string | null = null;
-    try {
-      html = last ? extractCanvasHtml(last.content) : null;
-    } catch {
-      html = null;
-    }
+    try { html = last ? extractCanvasHtml(last.content) : null; } catch { html = null; }
     if (html) {
       setCanvasCode(html);
       if (canvasMode) { setIsCanvasOpen(true); setIsHistoryOpen(false); }
@@ -239,14 +230,17 @@ export function BotWorkspace({
               {messages.map((msg, idx) => {
                 const prevUserMessage = msg.error ? [...messages.slice(0, idx)].reverse().find((m) => m.role === 'user')?.content : undefined;
                 return (
-                  <ChatMessageItem
-                    key={msg.id} message={msg} prevUserMessage={prevUserMessage} isLast={idx === messages.length - 1}
-                    isStreaming={isStreaming} openRouterFreeModel={OPENROUTER_FREE_MODEL}
-                    onRetry={(t) => onSendMessage(t)} onSelectModel={onSelectModel} onSelectBot={onSelectBot}
-                    onOpenCanvas={handleOpenCanvas} onRunProactive={handleRunProactive}
-                    onDelete={onDeleteMessage} onEdit={onEditMessage}
-                    onReopenArtifactConfig={onReopenArtifactConfig}
-                  />
+                  <div key={msg.id} className="contents">
+                    <ChatMessageItem
+                      message={msg} prevUserMessage={prevUserMessage} isLast={idx === messages.length - 1}
+                      isStreaming={isStreaming} openRouterFreeModel={OPENROUTER_FREE_MODEL}
+                      onRetry={(t) => onSendMessage(t)} onSelectModel={onSelectModel} onSelectBot={onSelectBot}
+                      onOpenCanvas={handleOpenCanvas} onRunProactive={handleRunProactive}
+                      onDelete={onDeleteMessage} onEdit={onEditMessage}
+                      onReopenArtifactConfig={onReopenArtifactConfig}
+                    />
+                    {compaction.checkpoint?.lastMessageId === msg.id && <CompactionDivider checkpoint={compaction.checkpoint} />}
+                  </div>
                 );
               })}
               <div ref={bottomRef} />
@@ -260,6 +254,7 @@ export function BotWorkspace({
             canvasMode={canvasMode} onToggleCanvasMode={() => setCanvasMode((v) => !v)}
             selectedModelId={selectedModelId} selectedEffort={selectedEffort}
             onSelectModel={onSelectModel} onSendMessage={(m, a, o) => onSendMessage(m, a, { ...o, temporary: temporaryChat })} onStopGeneration={onStopGeneration}
+            contextMeter={{ estimatedTokens: compaction.estimatedTokens, contextWindow: compaction.contextWindow, autoCompactEnabled: compaction.settings.autoCompactEnabled, isCompacting: compaction.isCompacting, warning: compaction.warning, onCompactNow: () => void compaction.compactNow(), onNewChat }}
           />
         )}
       </main>

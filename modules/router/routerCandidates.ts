@@ -9,6 +9,7 @@ import { isAntigravityCachedReady } from '../../shared/providers/antigravity.ts'
 import { getCachedOllamaBestModel, isOllamaCachedReady, RECOMMENDED_OLLAMA_MODEL } from '../../shared/providers/ollama.ts';
 import { estimateGroqPromptTokens, GROQ_SAFE_PROMPT_TOKEN_LIMIT, PREFERRED_GROQ_MODELS } from '../../shared/providers/groq.ts';
 import { rankCandidates } from './providerHealthRanker.ts';
+import { resolveCustomEndpointCandidateRefs } from './customOpenAiAdapter.ts';
 
 export const DEFAULT_FAST_OPENROUTER_FREE_MODELS: readonly string[] = [
   'google/gemma-4-31b-it:free',
@@ -41,6 +42,9 @@ export function buildFastDefaultCandidates(opts?: {
   }
   if (includeOllama) {
     list.push({ provider: 'ollama', modelId: getCachedOllamaBestModel() ?? RECOMMENDED_OLLAMA_MODEL });
+  }
+  for (const customRef of resolveCustomEndpointCandidateRefs()) {
+    list.push(customRef);
   }
   return list;
 }

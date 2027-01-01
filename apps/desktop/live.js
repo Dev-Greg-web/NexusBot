@@ -6,8 +6,10 @@
   const els = {
     stage: $('sk-stage'), hoverZone: $('sk-hover-zone'), mascot: $('sk-mascot'),
     more: $('sk-more'), close: $('sk-close'), cards: $('sk-cards'), drawer: $('sk-drawer'),
+    statusLabel: $('sk-status-label'), liveMode: $('live-mode'),
     wsBadge: $('ws-badge'), btnRetry: $('btn-retry'), btnToggle: $('btn-toggle-session'),
     costPolicy: $('cost-policy'), provider: $('provider-badge'), spend: $('spend-badge'),
+    engineBadge: $('engine-badge'), handoffTaskBadge: $('handoff-task-badge'),
     warning: $('gemini-warning'), btnGeminiConfirm: $('btn-gemini-confirm'),
     btnGeminiCancel: $('btn-gemini-cancel'), textForm: $('text-form'), textInput: $('text-input'),
     btnMic: $('btn-mic'), btnBargeIn: $('btn-barge-in'), visionMode: $('vision-mode'),
@@ -35,24 +37,9 @@
     media.addEventListener('animationend', () => media.classList.remove('is-entering'), { once: true });
   }
 
-  let micStream = null, audioCtx = null, micSource = null, processor = null, micMuteGain = null;
-  let micOn = false, micStarting = false, micRunId = 0, lastMicFrameAt = 0, micWatchdogTimer = null;
-  let ttsAudio = null;
-  let ttsObjectUrl = null;
-  let ttsFallbackTimer = null;
-  function stopTtsAudio() {
-    if (ttsFallbackTimer) { clearTimeout(ttsFallbackTimer); ttsFallbackTimer = null; }
-    if (ttsAudio) {
-      try { ttsAudio.onended = null; ttsAudio.onerror = null; ttsAudio.pause(); ttsAudio.src = ''; } catch {}
-      ttsAudio = null;
-    }
-    if (ttsObjectUrl) {
-      try { URL.revokeObjectURL(ttsObjectUrl); } catch {}
-      ttsObjectUrl = null;
-    }
-  }
   let pendingPolicy = null, drawerOpen = false, isInteractive = false, exitTimer = null;
   let renderedCardCount = 0;
+  let statusDetailOverride = '';
   const dismissedCardIds = new Set();
 
   const wsClient = window.nexusSkydiveWs.createSkydiveWsClient({
@@ -64,9 +51,45 @@
         els.wsBadge.textContent = WS_LABELS[status] || status.toUpperCase();
       }
       if (status === 'ws_connected') {
-        wsClient.send({ type: 'session.start', config: { costPolicyMode: els.costPolicy.value, visionMode: els.visionMode.value } });
+        const mode = els.liveMode?.value || 'local';
+        wsClient.send({
+          type: 'session.start',
+          config: {
+            costPolicyMode: els.costPolicy.value,
+            visionMode: els.visionMode.value,
+            conversationMode: mode,
+            geminiLiveOptIn: mode !== 'local',
+          },
+        });
       }
     },
+  });
+
+  const wsSend = (payload) => wsClient.send(payload);
+
+  function triggerBargeIn(reason) {
+    audioEngine.stopAllPlayback();
+    statusDetailOverride = 'Słucham…';
+    if (els.statusLabel) els.statusLabel.textContent = statusDetailOverride;
+    if (!wsSend({ type: 'barge_in', reason })) void api?.bargeIn?.(reason);
+  }
+
+  const audioEngine = window.nexusLiveAudioEngine.createLiveAudioEngine({
+    getState: () => store.getState(),
+    wsSend,
+    onLevel: (level) => {
+      store.setAudioLevel(level);
+      els.stage.style.setProperty('--sk-audio-level', level.toFixed(3));
+    },
+    onMicChange: (on) => {
+      els.btnMic.textContent = on ? 'Mikrofon: ON' : 'Mikrofon: OFF';
+      els.btnMic.classList.toggle('is-on', on);
+      els.btnMic.setAttribute('aria-pressed', String(on));
+      if (!on) els.stage.style.setProperty('--sk-audio-level', '0');
+      render(store.setMicState(on, 0));
+    },
+    onError: (code, message) => handleEvent({ type: 'error', code, message }),
+    onLocalBargeIn: (reason) => triggerBargeIn(reason),
   });
 
   function setInteractive(next) {
@@ -76,8 +99,8 @@
   }
 
   function syncWindowHeight() {
-    const base = 122;
-    const drawerH = drawerOpen ? Math.min(320, Math.max(210, els.drawer.scrollHeight || 256)) : 0;
+    const base = 136;
+    const drawerH = drawerOpen ? Math.min(340, Math.max(220, els.drawer.scrollHeight || 276)) : 0;
     const cardsVisible = store.getState().cards.filter((c) => !dismissedCardIds.has(c.id)).length;
     const cardsH = cardsVisible > 0 ? Math.min(220, cardsVisible * 48 + 12) : 0;
     void api?.setHeight?.(base + drawerH + cardsH);
@@ -93,32 +116,12 @@
   }
 
   function renderCards(cards) {
-    const visible = cards.filter((c) => !dismissedCardIds.has(c.id));
-    const frag = document.createDocumentFragment();
-    visible.forEach((card, idx) => {
-      if (idx > 0) {
-        const sep = document.createElement('span');
-        sep.className = 'sk-card-sep'; sep.setAttribute('aria-hidden', 'true'); sep.textContent = '▶';
-        frag.appendChild(sep);
-      }
-      const div = document.createElement('div');
-      const roleCls = card.role === 'user' ? 'sk-card-user' : card.kind === 'error' ? 'sk-card-error' : card.role === 'system' ? 'sk-card-system' : '';
-      div.className = `sk-card ${roleCls}`.trim();
-      div.textContent = card.text;
-      const x = document.createElement('button');
-      x.type = 'button'; x.className = 'sk-card-close'; x.textContent = '×';
-      x.setAttribute('aria-label', 'Zamknij komunikat');
-      x.addEventListener('click', (e) => {
-        e.stopPropagation(); dismissedCardIds.add(card.id); render(store.getState());
-      });
-      div.appendChild(x);
-      frag.appendChild(div);
-    });
-    els.cards.innerHTML = '';
-    els.cards.appendChild(frag);
-    if (visible.length !== renderedCardCount) {
-      renderedCardCount = visible.length;
-      if (visible.length > 0) els.cards.scrollTop = els.cards.scrollHeight;
+    const visibleCount = window.nexusLiveViewHelpers.renderCardsToContainer(
+      els.cards, cards, dismissedCardIds, (id) => { dismissedCardIds.add(id); render(store.getState()); },
+    );
+    if (visibleCount !== renderedCardCount) {
+      renderedCardCount = visibleCount;
+      if (visibleCount > 0) els.cards.scrollTop = els.cards.scrollHeight;
       syncWindowHeight();
     }
   }
@@ -126,8 +129,15 @@
   function render(st) {
     els.stage.dataset.mode = st.mode;
     els.stage.style.setProperty('--sk-audio-level', st.audioLevel.toFixed(3));
+    if (els.statusLabel) els.statusLabel.textContent = statusDetailOverride || (st.mode === 'SPEAKING' ? 'Mówię (kliknij lub mów, aby przerwać)' : st.label);
+    if (els.liveMode && st.conversationMode) els.liveMode.value = st.conversationMode;
     els.provider.textContent = `${st.provider} / ${st.model}`;
     els.spend.textContent = `$${Number(st.estimatedSpendUsd || 0).toFixed(2)}`;
+    if (els.engineBadge) els.engineBadge.textContent = window.nexusLiveViewHelpers.formatEngineBadge(st);
+    if (els.handoffTaskBadge) {
+      els.handoffTaskBadge.textContent = st.activeHandoffTaskId ? `#${String(st.activeHandoffTaskId).slice(0, 12)}` : '';
+      els.handoffTaskBadge.classList.toggle('hidden', !st.activeHandoffTaskId);
+    }
     els.costPolicy.value = st.costPolicyMode || 'FREE_ONLY';
     els.visionMode.value = st.visionMode || 'on_demand';
     els.btnPrivacy.textContent = `Privacy: ${st.privacyPaused ? 'ON' : 'OFF'}`;
@@ -140,110 +150,21 @@
     renderCards(st.cards);
   }
 
-  function floatToPcm16Base64(input, inRate) {
-    const ratio = inRate > 16000 ? inRate / 16000 : 1;
-    const outLen = Math.floor(input.length / ratio);
-    const pcm = new Int16Array(outLen);
-    for (let i = 0; i < outLen; i++) {
-      const s = Math.max(-1, Math.min(1, input[Math.floor(i * ratio)] || 0));
-      pcm[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
-    }
-    const bytes = new Uint8Array(pcm.buffer);
-    let bin = '';
-    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-    return btoa(bin);
-  }
-
-  function stopMic(opts) {
-    micRunId++;
-    micStarting = false;
-    if (micWatchdogTimer) { clearInterval(micWatchdogTimer); micWatchdogTimer = null; }
-    if (!micOn && !micStream && !audioCtx) return;
-    micOn = false;
-    try { processor?.disconnect(); } catch {}
-    try { micSource?.disconnect(); } catch {}
-    try { micMuteGain?.disconnect(); } catch {}
-    try { audioCtx?.close?.(); } catch {}
-    try { micStream?.getTracks().forEach((t) => { t.onended = null; t.onmute = null; t.stop(); }); } catch {}
-    processor = null; micSource = null; micMuteGain = null; audioCtx = null; micStream = null;
-    if (!opts?.silent) wsClient.send({ type: 'input.audio_flush' });
-    els.btnMic.textContent = 'Mikrofon: OFF'; els.btnMic.classList.remove('is-on');
-    els.btnMic.setAttribute('aria-pressed', 'false');
-    els.stage.style.setProperty('--sk-audio-level', '0');
-    render(store.setMicState(false, 0));
-  }
-
-  async function startMic() {
-    if (micOn || micStarting) return;
-    if (!navigator.mediaDevices?.getUserMedia) {
-      handleEvent({ type: 'error', code: 'MIC', message: 'Mikrofon niedostępny w tym środowisku.' });
-      return;
-    }
-    micStarting = true;
-    const runId = ++micRunId;
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-      if (runId !== micRunId) { stream.getTracks().forEach((t) => t.stop()); return; }
-      const ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
-      if (ctx.state === 'suspended') await ctx.resume().catch(() => {});
-      const src = ctx.createMediaStreamSource(stream);
-      const proc = ctx.createScriptProcessor(2048, 1, 1);
-      const mute = ctx.createGain(); mute.gain.value = 0;
-
-      lastMicFrameAt = Date.now();
-      proc.onaudioprocess = (ev) => {
-        if (!micOn || runId !== micRunId) return;
-        lastMicFrameAt = Date.now();
-        const data = ev.inputBuffer.getChannelData(0);
-        const level = window.nexusSkydiveState.computeAudioLevel(data);
-        store.setAudioLevel(level);
-        els.stage.style.setProperty('--sk-audio-level', level.toFixed(3));
-        wsClient.send({ type: 'input.audio_pcm', dataBase64: floatToPcm16Base64(data, ctx.sampleRate), sampleRate: 16000 });
-      };
-
-      const recoverMic = () => {
-        if (!micOn || runId !== micRunId) return;
-        stopMic({ silent: true });
-        setTimeout(() => { if (store.getState().sessionState === 'ACTIVE') void startMic(); }, 600);
-      };
-      ctx.onstatechange = () => {
-        if (micOn && runId === micRunId && ctx.state === 'suspended') void ctx.resume().catch(recoverMic);
-      };
-      for (const track of stream.getTracks()) {
-        track.onended = recoverMic;
-      }
-
-      src.connect(proc); proc.connect(mute); mute.connect(ctx.destination);
-      micStream = stream; audioCtx = ctx; micSource = src; processor = proc; micMuteGain = mute; micOn = true;
-      micWatchdogTimer = setInterval(() => {
-        if (!micOn || runId !== micRunId) return;
-        if (ctx.state === 'suspended') { void ctx.resume().catch(recoverMic); return; }
-        if (Date.now() - lastMicFrameAt > 3000) recoverMic();
-      }, 2000);
-
-      els.btnMic.textContent = 'Mikrofon: ON'; els.btnMic.classList.add('is-on');
-      els.btnMic.setAttribute('aria-pressed', 'true');
-      render(store.setMicState(true, 0));
-    } catch (err) {
-      if (runId === micRunId) handleEvent({ type: 'error', code: 'MIC', message: `Brak dostępu do mikrofonu: ${err?.message || 'odmowa uprawnień'}` });
-    } finally {
-      if (runId === micRunId) micStarting = false;
-    }
-  }
-
   function handleEvent(msg) {
     if (!msg || typeof msg !== 'object') return;
     if (msg.type === 'skydive.enter') {
       if (exitTimer) { clearTimeout(exitTimer); exitTimer = null; }
       els.stage.classList.remove('is-exiting');
       setDrawerOpen(false);
-      requestAnimationFrame(() => {
-        els.stage.classList.add('is-entered');
-        playEnterSpin();
-      });
+      requestAnimationFrame(() => { els.stage.classList.add('is-entered'); playEnterSpin(); });
       syncWindowHeight();
       void wsClient.connect();
-      void startMic();
+      void audioEngine.startMic();
+      return;
+    }
+    if (msg.type === 'status.detail') {
+      statusDetailOverride = msg.detail || '';
+      if (els.statusLabel) els.statusLabel.textContent = statusDetailOverride || store.getState().label;
       return;
     }
     if (msg.type === 'voice_lock.status' && msg.status) {
@@ -258,32 +179,17 @@
       }
       return;
     }
-    if (msg.type === 'tts.stop') { stopTtsAudio(); return; }
-    if (msg.type === 'tts.audio' && msg.dataBase64) {
-      stopTtsAudio();
-      const rawBin = atob(msg.dataBase64);
-      const bytes = new Uint8Array(rawBin.length);
-      for (let i = 0; i < rawBin.length; i++) bytes[i] = rawBin.charCodeAt(i);
-      const blob = new Blob([bytes], { type: msg.mimeType || 'audio/mpeg' });
-      const url = URL.createObjectURL(blob);
-      const audio = new Audio(url);
-      ttsAudio = audio;
-      ttsObjectUrl = url;
-      const notifyEnded = () => {
-        if (ttsAudio === audio) stopTtsAudio();
-        wsClient.send({ type: 'tts.ended', playbackId: msg.playbackId });
-      };
-      audio.onended = notifyEnded;
-      audio.onerror = (err) => {
-        console.error('[nexus-live] tts audio error:', err);
-        notifyEnded();
-      };
-      audio.play().catch((err) => {
-        console.error('[nexus-live] tts audio.play() failed:', err?.message || err);
-        notifyEnded();
-      });
-      ttsFallbackTimer = setTimeout(notifyEnded, 20_000);
+    if (msg.type === 'tts.stop') { audioEngine.stopAllPlayback(); statusDetailOverride = ''; render(store.getState()); return; }
+    if (msg.type === 'tts.audio_pcm' && msg.dataBase64) {
+      audioEngine.enqueuePcm24k(msg.dataBase64, msg.sampleRate || 24000);
       return;
+    }
+    if (msg.type === 'tts.audio' && msg.dataBase64) {
+      audioEngine.playMp3Tts(msg);
+      return;
+    }
+    if (msg.type === 'session.snapshot' || msg.type === 'assistant.done' || msg.type === 'error') {
+      statusDetailOverride = '';
     }
     render(store.applyEvent(msg));
   }
@@ -291,8 +197,8 @@
   function collapseToDock(opts) {
     if (exitTimer) return;
     setDrawerOpen(false);
-    stopMic();
-    stopTtsAudio();
+    audioEngine.stopMic();
+    audioEngine.stopAllPlayback();
     if (opts?.stopSession !== false) {
       if (!wsClient.send({ type: 'session.stop', reason: opts?.reason || 'widget_closed' })) {
         void api?.stopSession?.(opts?.reason || 'widget_closed');
@@ -305,113 +211,65 @@
     exitTimer = setTimeout(() => { exitTimer = null; void api?.hideWindow?.(); }, 200);
   }
 
-  const wsSend = (payload) => wsClient.send(payload);
+  const handleKeyDown = (e) => {
+    const tag = e.target?.tagName;
+    if (e.key === 'Escape') { if (drawerOpen) setDrawerOpen(false); else triggerBargeIn('escape_key'); }
+    else if (e.code === 'Space' && tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') { e.preventDefault(); triggerBargeIn('space_key'); }
+  };
   els.hoverZone.addEventListener('pointerenter', () => setInteractive(true));
   document.addEventListener('pointermove', (e) => setInteractive(Boolean(e.target?.closest?.('.sk-interactive'))));
   document.addEventListener('pointerleave', () => setInteractive(false));
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && drawerOpen) setDrawerOpen(false); });
-
-  // Mascot click interrupts speaking TTS immediately (0 ms local stop), or starts mic if off
+  document.addEventListener('keydown', handleKeyDown);
   els.mascot.addEventListener('click', () => {
-    if (store.getState().mode === 'SPEAKING' || ttsAudio !== null) {
-      stopTtsAudio();
-      wsSend({ type: 'barge_in', reason: 'mascot_click' });
-      return;
-    }
-    if (!micOn) void startMic();
+    const mode = store.getState().mode;
+    if (mode === 'SPEAKING' || mode === 'THINKING' || mode === 'EXECUTING' || audioEngine.isPlaying()) triggerBargeIn('mascot_click');
+    else if (!audioEngine.isMicOn()) void audioEngine.startMic();
   });
   els.more.addEventListener('click', (e) => { e.stopPropagation(); setDrawerOpen(!drawerOpen); });
   els.close.addEventListener('click', (e) => { e.stopPropagation(); collapseToDock(); });
-
+  els.liveMode?.addEventListener('change', () => {
+    const mode = els.liveMode.value; audioEngine.stopAllPlayback();
+    const patch = { conversationMode: mode, geminiLiveOptIn: mode !== 'local' };
+    if (!wsSend({ type: 'session.config', patch })) void api?.updateConfig?.(patch);
+  });
   const applyCostPolicy = async (mode, extra) => {
     const patch = { costPolicyMode: mode, ...(extra || {}) };
     if (!wsSend({ type: 'session.config', patch })) await api?.updateConfig?.(patch);
   };
   els.btnToggle.addEventListener('click', async () => {
     const st = store.getState();
-    if (st.sessionState === 'ACTIVE' || st.sessionState === 'CONNECTING') {
-      collapseToDock({ reason: 'user_toggle' });
-    } else {
-      void wsClient.connect();
-      await api?.startSession?.({ costPolicyMode: els.costPolicy.value, visionMode: els.visionMode.value });
-      void startMic();
-    }
+    if (st.sessionState === 'ACTIVE' || st.sessionState === 'CONNECTING') collapseToDock({ reason: 'user_toggle' });
+    else { void wsClient.connect(); await api?.startSession?.({ costPolicyMode: els.costPolicy.value, visionMode: els.visionMode.value, conversationMode: els.liveMode?.value || 'local' }); void audioEngine.startMic(); }
   });
-  els.btnRetry.addEventListener('click', async () => {
-    void wsClient.connect();
-    await api?.startSession?.({ costPolicyMode: els.costPolicy.value, visionMode: els.visionMode.value, retry: true });
-    void startMic();
-  });
+  els.btnRetry.addEventListener('click', async () => { void wsClient.connect(); await api?.startSession?.({ costPolicyMode: els.costPolicy.value, visionMode: els.visionMode.value, retry: true }); void audioEngine.startMic(); });
   els.costPolicy.addEventListener('change', () => {
     const mode = els.costPolicy.value;
     if (mode === 'HYBRID' || mode === 'PAID_ALLOWED') { pendingPolicy = mode; els.warning.classList.remove('hidden'); syncWindowHeight(); return; }
     els.warning.classList.add('hidden'); syncWindowHeight();
-    void applyCostPolicy('FREE_ONLY', { paidApiEnabled: false, geminiLiveOptIn: false, geminiLiveWarningAccepted: false });
+    void applyCostPolicy('FREE_ONLY', { paidApiEnabled: false, geminiLiveOptIn: els.liveMode?.value !== 'local', geminiLiveWarningAccepted: false });
   });
-  els.btnGeminiConfirm.addEventListener('click', async () => {
-    const mode = pendingPolicy || 'HYBRID'; pendingPolicy = null; els.warning.classList.add('hidden'); syncWindowHeight();
-    await applyCostPolicy(mode, { paidApiEnabled: true, geminiLiveOptIn: true, geminiLiveWarningAccepted: true });
-  });
-  els.btnGeminiCancel.addEventListener('click', () => {
-    pendingPolicy = null; els.costPolicy.value = 'FREE_ONLY'; els.warning.classList.add('hidden'); syncWindowHeight();
-  });
+  els.btnGeminiConfirm.addEventListener('click', async () => { const mode = pendingPolicy || 'HYBRID'; pendingPolicy = null; els.warning.classList.add('hidden'); syncWindowHeight(); await applyCostPolicy(mode, { paidApiEnabled: true, geminiLiveOptIn: true, geminiLiveWarningAccepted: true }); });
+  els.btnGeminiCancel.addEventListener('click', () => { pendingPolicy = null; els.costPolicy.value = 'FREE_ONLY'; els.warning.classList.add('hidden'); syncWindowHeight(); });
   els.textForm.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const text = els.textInput.value.trim(); if (!text) return;
-    els.textInput.value = '';
-    handleEvent({ type: 'transcript', entry: { role: 'user', source: 'text', text } });
+    e.preventDefault(); const text = els.textInput.value.trim(); if (!text) return;
+    els.textInput.value = ''; handleEvent({ type: 'transcript', entry: { role: 'user', source: 'text', text } });
     if (!wsSend({ type: 'input.text', text })) await api?.sendText?.(text);
   });
-  els.btnMic.addEventListener('click', () => (micOn ? stopMic() : void startMic()));
-  els.btnBargeIn.addEventListener('click', async () => { if (!wsSend({ type: 'barge_in', reason: 'user_button' })) await api?.bargeIn?.('user_button'); });
-  els.visionMode.addEventListener('change', async () => {
-    const patch = { visionMode: els.visionMode.value };
-    if (!wsSend({ type: 'session.config', patch })) await api?.updateConfig?.(patch);
-  });
+  els.btnMic.addEventListener('click', () => (audioEngine.isMicOn() ? audioEngine.stopMic() : void audioEngine.startMic()));
+  els.btnBargeIn.addEventListener('click', () => triggerBargeIn('user_button'));
+  els.visionMode.addEventListener('change', async () => { const patch = { visionMode: els.visionMode.value }; if (!wsSend({ type: 'session.config', patch })) await api?.updateConfig?.(patch); });
   els.btnCapture.addEventListener('click', async () => { if (!wsSend({ type: 'vision.capture', reason: 'manual' })) await api?.captureVision?.('manual'); });
-  els.btnPrivacy.addEventListener('click', async () => {
-    const next = !store.getState().privacyPaused;
-    if (!wsSend({ type: 'vision.privacy', paused: next })) await api?.setPrivacyPaused?.(next);
-  });
-  els.consent.addEventListener('change', async () => {
-    const granted = Boolean(els.consent.checked);
-    if (!wsSend({ type: 'consent.set', granted })) await api?.setConsent?.(granted);
-  });
-  els.btnHandoff.addEventListener('click', async () => {
-    const prompt = els.textInput.value.trim() || 'Kontynuuj bieżące zadanie z NEXUS LIVE.';
-    if (!wsSend({ type: 'handoff.to_orchestrator', prompt })) await api?.handoffToOrchestrator?.({ prompt });
-  });
-  els.btnStopAi.addEventListener('click', async () => {
-    stopMic();
-    stopTtsAudio();
-    if (!wsSend({ type: 'emergency_stop', reason: 'live_ui_stop' })) await api?.emergencyStop?.('live_ui_stop');
-  });
-  els.btnReclaim.addEventListener('click', async () => {
-    if (!wsSend({ type: 'reclaim_control', reason: 'live_ui_reclaim' })) await api?.reclaimControl?.('live_ui_reclaim');
-  });
-  els.btnVoiceLock?.addEventListener('click', () => {
-    const currentlyOn = els.btnVoiceLock.getAttribute('aria-pressed') === 'true';
-    wsSend({ type: 'session.config', patch: { voiceLockEnabled: !currentlyOn } });
-  });
-  els.btnVoiceEnroll?.addEventListener('click', () => {
-    wsSend({ type: 'voice_lock.enroll_start' });
-  });
-  els.btnVoiceClear?.addEventListener('click', () => {
-    wsSend({ type: 'voice_lock.clear' });
-  });
-
+  els.btnPrivacy.addEventListener('click', async () => { const paused = !store.getState().privacyPaused; if (!wsSend({ type: 'vision.privacy', paused })) await api?.setPrivacyPaused?.(paused); });
+  els.consent.addEventListener('change', async () => { const granted = Boolean(els.consent.checked); if (!wsSend({ type: 'consent.set', granted })) await api?.setConsent?.(granted); });
+  els.btnHandoff.addEventListener('click', async () => { const prompt = els.textInput.value.trim() || 'Kontynuuj bieżące zadanie z NEXUS LIVE.'; if (!wsSend({ type: 'handoff.to_orchestrator', prompt })) await api?.handoffToOrchestrator?.({ prompt }); });
+  els.btnStopAi.addEventListener('click', async () => { audioEngine.stopMic(); audioEngine.stopAllPlayback(); if (!wsSend({ type: 'emergency_stop', reason: 'live_ui_stop' })) await api?.emergencyStop?.('live_ui_stop'); });
+  els.btnReclaim.addEventListener('click', async () => { if (!wsSend({ type: 'reclaim_control', reason: 'live_ui_reclaim' })) await api?.reclaimControl?.('live_ui_reclaim'); });
+  els.btnVoiceLock?.addEventListener('click', () => wsSend({ type: 'session.config', patch: { voiceLockEnabled: els.btnVoiceLock.getAttribute('aria-pressed') !== 'true' } }));
+  els.btnVoiceEnroll?.addEventListener('click', () => wsSend({ type: 'voice_lock.enroll_start' }));
+  els.btnVoiceClear?.addEventListener('click', () => wsSend({ type: 'voice_lock.clear' }));
   const unsub = api?.onEvent?.(handleEvent);
-  window.addEventListener('beforeunload', () => {
-    if (exitTimer) clearTimeout(exitTimer);
-    unsub?.(); stopMic(); wsClient.dispose();
-  });
-
-  render(store.getState());
-  setInteractive(false);
-  requestAnimationFrame(() => {
-    els.stage.classList.add('is-entered');
-    playEnterSpin();
-  });
-  void wsClient.connect();
-  void startMic();
+  window.addEventListener('beforeunload', () => { if (exitTimer) clearTimeout(exitTimer); unsub?.(); audioEngine.stopMic(); audioEngine.stopAllPlayback(); wsClient.dispose(); });
+  render(store.getState()); setInteractive(false);
+  requestAnimationFrame(() => { els.stage.classList.add('is-entered'); playEnterSpin(); });
+  void wsClient.connect(); void audioEngine.startMic();
 })();

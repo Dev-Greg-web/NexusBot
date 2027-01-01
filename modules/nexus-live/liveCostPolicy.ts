@@ -6,6 +6,12 @@ export const GEMINI_LIVE_WARNING_TEXT =
   'Na darmowym tierze Google dane audio/wideo mogą być używane do ulepszania produktów Google. ' +
   'Włączenie wymaga jawnego opt-in oraz aktywnego limitu czasu i kosztów sesji.';
 
+export const FREE_TIER_GEMINI_LIVE_MODELS = new Set<string>([
+  'gemini-live-1',
+  'gemini-live-duplex-1',
+  'gemini-4-live',
+]);
+
 export type LiveCostBlockCode =
   | 'FREE_ONLY_UNKNOWN_PRICE'
   | 'FREE_ONLY_PAID_BLOCKED'
@@ -64,13 +70,36 @@ export function hasKnownNumericPrice(meta: {
   );
 }
 
+export function isFreeTierGeminiLiveModel(modelId: string): boolean {
+  const normalized = modelId.trim().replace(/^models\//, '').toLowerCase();
+  return FREE_TIER_GEMINI_LIVE_MODELS.has(normalized);
+}
+
 export function evaluateLiveModelAccess(input: LiveCostCheckInput): LiveCostCheckResult {
   const { config, provider, modelId, pricingInput, pricingOutput, isFree, currentSessionSpendUsd } = input;
   const isGeminiLive = Boolean(input.isRealtime && provider === 'gemini') || (provider === 'gemini' && /live/i.test(modelId));
   const verifiedFree = isVerifiedFreeModel({ pricingInput, pricingOutput, isFree });
   const knownPrice = hasKnownNumericPrice({ pricingInput, pricingOutput });
 
-  // G.2: Gemini Live is ALWAYS blocked in FREE_ONLY regardless of any other flag.
+  // Allow official Gemini Live 1 / 4 / Duplex 1 on Free Tier when user explicitly opts in via mode selector.
+  const explicitFreeTierGeminiLive = isGeminiLive
+    && isFreeTierGeminiLiveModel(modelId)
+    && config.geminiLiveOptIn === true
+    && (config.conversationMode === 'gemini_live_1' || config.conversationMode === 'gemini_live_duplex_1');
+
+  if (explicitFreeTierGeminiLive) {
+    const hasDurationCap = Number.isFinite(config.geminiMaxDurationSec) && config.geminiMaxDurationSec > 0;
+    if (!hasDurationCap) {
+      return {
+        allowed: false,
+        code: 'HYBRID_UNMEASURABLE_COST',
+        reason: 'Gemini Live wymaga aktywnego limitu czasu sesji (geminiMaxDurationSec > 0).',
+      };
+    }
+    return { allowed: true };
+  }
+
+  // Gemini Live without explicit mode opt-in remains blocked in FREE_ONLY.
   if (config.costPolicyMode === 'FREE_ONLY') {
     if (isGeminiLive) {
       return {
@@ -96,12 +125,10 @@ export function evaluateLiveModelAccess(input: LiveCostCheckInput): LiveCostChec
     return { allowed: true };
   }
 
-  // Verified free non-realtime models are allowed in HYBRID and PAID_ALLOWED.
   if (verifiedFree && !isGeminiLive) {
     return { allowed: true };
   }
 
-  // Paid / Gemini Live paths require explicit paidApiEnabled.
   if (!config.paidApiEnabled) {
     return {
       allowed: false,
@@ -137,7 +164,6 @@ export function evaluateLiveModelAccess(input: LiveCostCheckInput): LiveCostChec
     return { allowed: true };
   }
 
-  // Non-realtime paid models require known pricing AND measurable cap.
   if (!knownPrice) {
     return {
       allowed: false,

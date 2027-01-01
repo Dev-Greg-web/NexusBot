@@ -273,7 +273,7 @@ describe('LiveVoicePipeline', () => {
     await pipeline.waitForIdle();
 
     expect(transcribe).toHaveBeenCalledOnce();
-    expect(onUtterance).toHaveBeenCalledWith('Otwórz notatnik', expect.any(Object), expect.any(Object));
+    expect(onUtterance).toHaveBeenCalledWith('Otwórz notatnik', expect.any(Object), expect.any(Object), expect.any(AbortSignal));
     expect(speak).toHaveBeenCalledWith('Otwieram Notatnik.', expect.any(Object));
     const m = pipeline.getMetrics();
     expect(m.bargeIns).toBe(1);

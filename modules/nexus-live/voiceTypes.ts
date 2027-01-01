@@ -8,6 +8,10 @@ export const PCM_FORMAT = {
 
 export type PcmFormat = typeof PCM_FORMAT;
 
+export const LOW_CONFIDENCE_SPEECH_REPLY = 'Przepraszam, nie zrozumiałem — powtórz proszę.';
+
+export type LiveConversationMode = 'local' | 'gemini_live_1' | 'gemini_live_duplex_1';
+
 export interface VadSegment {
   pcm: Buffer;
   samples: number;
@@ -106,6 +110,9 @@ export interface SttResult {
   language: string;
   modelProcessingMs: number;
   totalWaitMs: number;
+  lowConfidence?: boolean;
+  noSpeechProb?: number;
+  avgLogprob?: number;
   errorCode?: SttDiagnosticCode;
   error?: string;
   binaryPath?: string;

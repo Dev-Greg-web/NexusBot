@@ -79,12 +79,7 @@ export function handoffLiveToOrchestrator(
   });
 
   input.sessionManager.setActiveHandoffTaskId(task.id);
-  input.sessionManager.addTranscript({
-    role: 'system',
-    source: 'handoff',
-    text: `Przekazano zadanie do Orchestratora: ${task.id}`,
-    final: true,
-  });
+  // Keep task ID out of spoken/loud transcript stream; UI receives it quietly via handoff.created.
 
   // Live stays conversational (does NOT stop or switch to ENDED).
   const liveRemainsActive = input.sessionManager.getSnapshot().state === 'ACTIVE';

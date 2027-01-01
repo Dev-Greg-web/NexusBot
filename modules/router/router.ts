@@ -18,6 +18,7 @@ import { streamOllama } from '../../shared/providers/ollama.ts';
 import { createStreamTimeoutController, STREAM_TIMEOUT_MS, TRANSIENT_COOLDOWN_SECONDS, TTFT_TIMEOUT_MS } from '../../shared/providers/timeout.ts';
 import { isZeroQuota429, runWithKeyRotation } from '../../shared/security/keyRotation.ts';
 import { resolveCandidates, type LiveCostGuard, type ModelRef } from './routerCandidates.ts';
+import { parseCustomModelRef, streamCustomOpenAiChat } from './customOpenAiAdapter.ts';
 import { hasNextCapableCandidate, isComplexToolTask, isWeakToolCallModel, resolveStreamPolicy } from './modelSuitability.ts';
 import { resolveProviderEffort } from '../../shared/providers/effortMapping.ts';
 import { continueTruncatedToolOutput } from './toolContinuation.ts';
@@ -91,6 +92,21 @@ async function runSingleCandidate(
     );
   };
   try {
+    const customRef = parseCustomModelRef(ref.modelId);
+    if (customRef) {
+      const cRes = await streamCustomOpenAiChat({
+        endpointId: customRef.endpointId,
+        upstreamModel: customRef.upstreamModel,
+        messages,
+        temperature: params.temperature,
+        maxTokens: params.maxTokens,
+        signal: timeout.signal,
+        onDelta: wrappedOnDelta,
+      });
+      if (!cRes.ok) throw new ProviderCallError(cRes.error || 'Custom OpenAI endpoint error.', true);
+      logAttemptOutcome('ok', 'stop');
+      return { finishReason: 'stop', rawFinishReason: 'stop', truncated: false };
+    }
     const result = await runWithKeyRotation(ref.provider, async (key) => {
       if (ref.provider === 'gemini') return streamGemini(key, ref.modelId, messages, params, wrappedOnDelta, timeout.signal, () => timeout.markActivity(), streamTrace);
       if (ref.provider === 'groq') return streamGroq(key, ref.modelId, messages, params, wrappedOnDelta, timeout.signal, () => timeout.markActivity(), streamTrace);

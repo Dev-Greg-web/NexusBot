@@ -6,6 +6,7 @@ import { getGoogleFlowStatus } from '../../../modules/integrations/google-flow/g
 import { ComfyUiClient } from '../../../modules/media/generation/comfyuiClient.ts';
 import { resolveNotebookLmOfficialEndpoint } from '../../../modules/integrations/mcp/mcpConfig.ts';
 import { getRuntimeConfig, unavailableInCloudPayload } from '../../../shared/config/runtimeMode.ts';
+import { handleIntegrationsRoutes } from './integrationsRoutes.ts';
 
 type SendJson = (res: ServerResponse, status: number, payload: unknown) => void;
 
@@ -16,6 +17,7 @@ export async function handleIntegrationsStatusRoutes(
   res: ServerResponse,
   sendJson: SendJson,
 ): Promise<boolean> {
+  if (await handleIntegrationsRoutes(method, pathname, _req, res, sendJson)) return true;
   if (method !== 'GET' || (pathname !== '/api/integrations/media-status' && pathname !== '/api/mcp/status')) return false;
 
   if (getRuntimeConfig().isCloud) {

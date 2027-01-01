@@ -2,6 +2,7 @@ import { getDatabase } from '../../shared/database/db/connection.ts';
 import { emitTaskEvent } from '../../shared/event-hub/eventHub.ts';
 import { killSwitch } from '../../shared/security/killSwitch.ts';
 import { buildMissionFinalReport, saveMissionReportToVault } from './persistentMissionAuditor.ts';
+import { runCheckScript, type CheckScriptConfig } from './checkScriptRunner.ts';
 import {
   defaultMissionExecutor,
   type MissionStepExecutionContext,
@@ -89,6 +90,16 @@ async function executeSingleMission(
   }
 
   let cp: MissionCheckpoint = { ...mission.checkpoint };
+  const checkScript = cp.checkScript as CheckScriptConfig | undefined;
+  if (checkScript && checkScript.mode !== 'disabled') {
+    const cs = await runCheckScript(checkScript, typeof cp.lastCheckHash === 'string' ? cp.lastCheckHash : null);
+    if (cs.hash) cp.lastCheckHash = cs.hash;
+    if (!cs.wakeAgent) {
+      const nextRunAt = new Date(now.getTime() + Math.max(1, mission.intervalMinutes || 5) * 60_000).toISOString();
+      const history: MissionHistoryEntry[] = [...(cp.history ?? []).slice(-29), { iteration: mission.iterationCount, at: nowIso, summary: `skipped_by_check_script: ${cs.reason}` }];
+      return repo.update(mission.id, { checkpoint: { ...cp, history }, lastRunAt: nowIso, nextRunAt, updatedAt: nowIso }) ?? mission;
+    }
+  }
   let planTokens = 0;
   if (!cp.plan || cp.plan.length === 0) {
     if (executor === defaultMissionExecutor && mission.executionMode !== 'monitor') {

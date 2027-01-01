@@ -19,6 +19,7 @@ import { MotionStudioModal } from '../motion/MotionStudioModal';
 import { MotionStudioProgressBar } from '../motion/MotionStudioProgressBar';
 import { useMotionStudioJob } from '../../hooks/useMotionStudioJob';
 import { ScheduleTaskPopover } from './ScheduleTaskPopover';
+import { ContextMeter } from './ContextMeter';
 import { useWhisperDictation } from './useWhisperDictation';
 
 interface ChatComposerProps {
@@ -34,6 +35,7 @@ interface ChatComposerProps {
   onSelectModel: (model: GroupedModel, effort: EffortLevel | null) => void;
   onSendMessage: (message: string, attachments?: ChatAttachment[], options?: { canvasMode?: boolean; temporary?: boolean; secondBot?: Bot | null }) => void;
   onStopGeneration?: () => void;
+  contextMeter?: { estimatedTokens: number; contextWindow: number; autoCompactEnabled: boolean; isCompacting: boolean; warning?: string | null; onCompactNow: () => void; onNewChat?: () => void };
 }
 
 interface ActiveTrigger { trigger: '@' | '/'; start: number; end: number; query: string; }
@@ -62,7 +64,7 @@ function extractTokens(text: string): { tools: string[]; skills: string[] } {
 
 export function ChatComposer({
   botId, botName, bots = [], defaultWorkspaceDir = null, isStreaming, canvasMode,
-  onToggleCanvasMode, selectedModelId, selectedEffort, onSelectModel, onSendMessage, onStopGeneration,
+  onToggleCanvasMode, selectedModelId, selectedEffort, onSelectModel, onSendMessage, onStopGeneration, contextMeter,
 }: ChatComposerProps) {
   const [draft, setDraft] = useState('');
   const [isExpanded, setIsExpanded] = useState(false);
@@ -184,9 +186,9 @@ export function ChatComposer({
           </button>
         </div>
 
-        {(notice || mic.error) && (
-          <p className="mb-1.5 rounded-lg border border-amber-500/25 bg-amber-500/10 px-2.5 py-1 text-[11px] text-amber-200">
-            {mic.error || notice}
+        {(notice || mic.error || mic.status) && (
+          <p className={`mb-1.5 rounded-lg border px-2.5 py-1 text-[11px] ${mic.error ? 'border-amber-500/25 bg-amber-500/10 text-amber-200' : 'border-blue-500/25 bg-blue-500/10 text-blue-200'}`}>
+            {mic.error || mic.status || notice}
           </p>
         )}
 
@@ -269,9 +271,10 @@ export function ChatComposer({
               <div className="hidden md:block">
                 <ModelSelector selectedModelId={selectedModelId} selectedEffort={selectedEffort} onSelectModel={onSelectModel} disabled={isStreaming} />
               </div>
-              <button type="button" disabled={isStreaming || mic.transcribing} onClick={() => void mic.toggle()} title={mic.recording ? 'Zatrzymaj nagrywanie' : 'Dyktowanie głosowe (Whisper $0)'} aria-label="Dyktowanie głosowe" className={`flex min-h-[40px] min-w-[40px] md:min-h-0 md:min-w-0 md:h-9 md:w-9 shrink-0 items-center justify-center rounded-lg border transition-colors cursor-pointer disabled:opacity-40 ${mic.recording ? 'animate-pulse border-rose-500/60 bg-rose-500/20 text-rose-400' : 'border-white/[0.08] bg-[#1B1B20] text-zinc-300 hover:border-white/[0.16] hover:text-white'}`}>
+              <button type="button" disabled={isStreaming || mic.transcribing} onClick={() => void mic.toggle()} title={mic.recording ? 'Zatrzymaj nagrywanie' : 'Dyktowanie głosowe (TinyASR / Whisper)'} aria-label="Dyktowanie głosowe" className={`flex min-h-[40px] min-w-[40px] md:min-h-0 md:min-w-0 md:h-9 md:w-9 shrink-0 items-center justify-center rounded-lg border transition-colors cursor-pointer disabled:opacity-40 ${mic.recording ? 'animate-pulse border-rose-500/60 bg-rose-500/20 text-rose-400' : 'border-white/[0.08] bg-[#1B1B20] text-zinc-300 hover:border-white/[0.16] hover:text-white'}`}>
                 {mic.transcribing ? <Loader2 className="h-4 w-4 animate-spin" /> : mic.recording ? <Square className="h-3.5 w-3.5 fill-current" /> : <Mic className="h-4 w-4" />}
               </button>
+              {contextMeter && <ContextMeter {...contextMeter} />}
               {isStreaming && onStopGeneration ? (
                 <button type="button" onClick={onStopGeneration} title="Zatrzymaj generowanie" aria-label="Zatrzymaj generowanie" className="flex min-h-[40px] min-w-[40px] md:min-h-0 md:min-w-0 md:h-9 md:w-9 shrink-0 items-center justify-center rounded-lg border border-white/[0.12] bg-[#1B1B20] text-zinc-100 hover:border-rose-500/40 hover:bg-rose-500/15 hover:text-rose-400 cursor-pointer"><Square className="h-3.5 w-3.5 fill-current" /></button>
               ) : (

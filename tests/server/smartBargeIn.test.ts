@@ -121,7 +121,7 @@ describe('Smart Barge-In in LiveVoicePipeline', () => {
     pipeline.pushPcm(chunk, 1768);
     await pipeline.flush(2500);
     expect(sttSpy).toHaveBeenCalledOnce();
-    expect(onUtterance).toHaveBeenCalledWith('Stop otwórz YouTube', expect.anything(), expect.anything());
+    expect(onUtterance).toHaveBeenCalledWith('Stop otwórz YouTube', expect.anything(), expect.anything(), expect.any(AbortSignal));
   });
 
   it('calls onVoiceLockRejected only when foreign voice is loud enough (rmsPeak >= 0.09)', async () => {

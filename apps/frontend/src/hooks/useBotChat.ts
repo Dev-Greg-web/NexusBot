@@ -145,8 +145,8 @@ export function useBotChat(selectedBot: Bot | null, effectiveModelId?: string | 
       const apiMessages = [
         ...(selectedBot.instructions ? [{ role: 'system' as const, content: selectedBot.instructions }] : []),
         ...(wsPrefix ? [{ role: 'system' as const, content: `[Kontekst przestrzeni: ${wsPrefix}]` }] : []),
-        ...prevHistory.filter((m) => !m.error).map((m) => ({ role: m.role, content: m.content })),
-        { role: 'user' as const, content: text },
+        ...prevHistory.filter((m) => !m.error).map((m) => ({ id: m.id, role: m.role, content: m.content })),
+        { id: userMessageId, role: 'user' as const, content: text },
       ];
       let streamHadError = false; let receivedDone = false; let streamInterrupted = false;
       let presCreateFailed = false; let lastPresCreateError = ''; let pending = '';
@@ -191,6 +191,9 @@ export function useBotChat(selectedBot: Bot | null, effectiveModelId?: string | 
                 artifactActionState: 'pending',
               }));
               setPendingArtifactModal({ chatKey, messageId: assistantMessageId, config: event.config });
+            }
+            else if (event.type === 'compaction') {
+              window.dispatchEvent(new CustomEvent('nexus:chat-compaction', { detail: { chatKey, ...event } }));
             }
             else if (event.type === 'delegation') patchAssistant((m) => { const list = m.delegations ?? []; const idx = list.findIndex((d) => d.id === event.delegation.id); return { ...m, delegations: idx >= 0 ? list.map((d, i) => (i === idx ? event.delegation : d)) : [...list, event.delegation] }; });
             else if (event.type === 'delta') {

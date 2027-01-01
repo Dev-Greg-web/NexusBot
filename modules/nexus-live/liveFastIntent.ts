@@ -1,3 +1,5 @@
+import { executeCustomInstantCommand, matchCustomInstantCommand } from '../desktop/customInstantCommands.ts';
+import { executePolishInstantCommands } from '../desktop/polishInstantCommands.ts';
 import { getDatabase } from '../../shared/database/db/connection.ts';
 import { cdpBrowserAction } from './cdpBrowserActions.ts';
 import { executeLiveInstantAction, parseDeterministicUrlIntent } from './liveInstantActions.ts';
@@ -32,6 +34,33 @@ function cleanReply(summary: string): string {
  * Zwraca `null` dla pytań, komend złożonych i wszystkiego, co wymaga rozumowania modelu.
  */
 export async function tryExecuteFastLiveIntent(rawText: string): Promise<FastIntentResult | null> {
+  // 1. Najwyższy priorytet: Własne Komendy Użytkownika (0 LLM)
+  const customMatch = matchCustomInstantCommand(rawText);
+  if (customMatch) {
+    const run = await executeCustomInstantCommand(customMatch.command);
+    return {
+      matched: true,
+      toolName: 'custom_instant_command',
+      args: { commandId: run.commandId, commandName: run.commandName, durationMs: run.durationMs },
+      ok: run.ok,
+      summary: `${run.spokenReply} (${run.durationMs} ms)`,
+      spoken: run.spokenReply,
+    };
+  }
+
+  // 2. Wbudowane Polskie Instant Commands (multi-komendy, Windows Direct Control + CDP, 0 LLM)
+  const polishRes = await executePolishInstantCommands(rawText);
+  if (polishRes) {
+    return {
+      matched: true,
+      toolName: 'polish_instant_command',
+      args: { actions: polishRes.actions, durationMs: polishRes.durationMs },
+      ok: polishRes.ok,
+      summary: `${polishRes.summary} (${polishRes.durationMs} ms)`,
+      spoken: polishRes.spoken,
+    };
+  }
+
   const text = rawText.trim().replace(/[.!?]+$/g, '').trim();
   if (!text || text.length > 90 || COMPOUND_RE.test(text)) return null;
   const low = text.toLowerCase();

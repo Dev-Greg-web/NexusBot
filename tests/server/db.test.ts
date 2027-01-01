@@ -22,12 +22,12 @@ afterEach(() => {
 });
 
 describe('SQLite Database Foundation', () => {
-  it('initializes in WAL mode and applies migrations up to v25', () => {
+  it('initializes in WAL mode and applies migrations up to v26', () => {
     const db = initDatabase(makeTempDb());
     expect(getJournalMode(db)).toBe('wal');
-    expect(getSchemaVersion(db)).toBe(25);
+    expect(getSchemaVersion(db)).toBe(26);
     const applied = listAppliedMigrations(db);
-    expect(applied.length).toBe(25);
+    expect(applied.length).toBe(26);
     expect(applied[0].name).toBe('0001_durable_core');
     expect(applied[3].name).toBe('0004_proactive_engine');
     expect(applied[7].name).toBe('0008_orchestration_system');
@@ -36,12 +36,12 @@ describe('SQLite Database Foundation', () => {
   it('is idempotent when re-running migrations or re-initializing', () => {
     const dbPath = makeTempDb();
     const db1 = initDatabase(dbPath);
-    expect(runMigrations(db1)).toBe(25);
-    expect(listAppliedMigrations(db1).length).toBe(25);
+    expect(runMigrations(db1)).toBe(26);
+    expect(listAppliedMigrations(db1).length).toBe(26);
     closeDatabase();
     const db2 = initDatabase(dbPath);
-    expect(getSchemaVersion(db2)).toBe(25);
-    expect(listAppliedMigrations(db2).length).toBe(25);
+    expect(getSchemaVersion(db2)).toBe(26);
+    expect(listAppliedMigrations(db2).length).toBe(26);
   });
 
   it('persists Cooperative desktop mode and the configurable idle threshold', () => {

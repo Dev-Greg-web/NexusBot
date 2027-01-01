@@ -168,7 +168,19 @@ export function AboutAppSection({ updater }: AboutAppSectionProps) {
                     <ul className="mt-2 space-y-1 text-[12px] text-zinc-400">
                       {summaryLines.map((item, idx) => (
                         <li key={idx} className="truncate">
-                          • {item}
+                          •{' '}
+                          {item.split(/(`[^`]+`)/g).map((part, pIdx) =>
+                            part.startsWith('`') && part.endsWith('`') ? (
+                              <code
+                                key={pIdx}
+                                className="rounded bg-white/[0.08] px-1 py-[1px] font-mono text-[11px] text-zinc-200"
+                              >
+                                {part.slice(1, -1)}
+                              </code>
+                            ) : (
+                              <span key={pIdx}>{part}</span>
+                            ),
+                          )}
                         </li>
                       ))}
                     </ul>

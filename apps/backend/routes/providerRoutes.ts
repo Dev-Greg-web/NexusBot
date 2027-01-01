@@ -8,6 +8,7 @@ import { fetchOpenRouterModels, testOpenRouterConnection } from '../../../shared
 import { deleteSecret, getSecret, getSecretMeta, setSecret, withVaultLock } from '../../../shared/security/secrets.ts';
 import { updateModelCatalogCache } from '../../../modules/tasks/modelCapabilities.ts';
 import type { CatalogModel, ProviderId, ProviderStatus, SecretProviderId } from '../../../shared/contracts/types.ts';
+import { handleCustomProviderRoutes } from './customProviderRoutes.ts';
 
 type ReadJsonBody = (req: IncomingMessage) => Promise<Record<string, unknown>>;
 type SendJson = (res: ServerResponse, status: number, payload: unknown) => void;
@@ -73,6 +74,7 @@ export async function handleProviderRoutes(
   readJsonBody: ReadJsonBody,
   sendJson: SendJson,
 ): Promise<boolean> {
+  if (await handleCustomProviderRoutes(method, path, req, res, readJsonBody, sendJson)) return true;
   if (method === 'GET' && path === '/api/providers/status') {
     sendJson(res, 200, { providers: await buildProvidersStatus() });
     return true;

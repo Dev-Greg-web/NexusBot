@@ -36,6 +36,7 @@ import { handleWorkflowRoutes } from '../../modules/workflows/workflowRoutes.ts'
 import { handleWorkflowScheduleRoutes } from '../../modules/workflows/workflowScheduleRoutes.ts';
 import { handleWorkspaceRoutes } from '../../modules/workspaces/workspaceRoutes.ts';
 import { handleAppMetaRoutes, getAppVersion } from './routes/appMetaRoutes.ts';
+import { handleChatCompactionRoutes } from './routes/chatCompactionRoutes.ts';
 import { handleArtifactRoutes } from './routes/artifactRoutes.ts';
 import { handleChat } from './routes/chatRoute.ts';
 import { handleCompanionRoutes } from './routes/companionRoutes.ts';
@@ -193,6 +194,7 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise
   }
 
   if (await handleAppMetaRoutes(method, path, req, res, sendJson)) return;
+  if (await handleChatCompactionRoutes(method, path, req, res, readJsonBody, sendJson, url.searchParams)) return;
   if (await handleProviderRoutes(method, path, req, res, readJsonBody, sendJson)) return;
   if (await handleKeyRoutes(method, path, req, res, readJsonBody, sendJson, buildProvidersStatus)) return;
   if (method === 'GET' && path === '/api/router/settings') { sendJson(res, 200, { settings: getRouterSettings(), cooldowns: getActiveCooldowns() }); return; }

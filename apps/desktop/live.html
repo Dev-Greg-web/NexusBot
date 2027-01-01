@@ -2,7 +2,7 @@
 <html lang="pl">
   <head>
     <meta charset="UTF-8" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; media-src 'self' data: blob:; connect-src 'self' ws://127.0.0.1:* ws://localhost:* http://127.0.0.1:* http://localhost:*;" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; media-src 'self' data: blob:; connect-src 'self' ws://127.0.0.1:* ws://localhost:* http://127.0.0.1:* http://localhost:* https://huggingface.co https://*.hf.co https://raw.githubusercontent.com;" />
     <title>NEXUS Live</title>
     <link rel="stylesheet" href="skydive.css" />
   </head>
@@ -28,12 +28,18 @@
           <button type="button" class="sk-mini-btn sk-mini-close" id="sk-close" title="Zamknij NEXUS Live i wróć do Docka" aria-label="Zamknij NEXUS Live">×</button>
         </div>
 
+        <div class="sk-status-label" id="sk-status-label" aria-live="polite" style="font-size:11px;text-align:center;opacity:0.9;margin-top:2px;pointer-events:none;">Słucham…</div>
+
         <aside class="sk-drawer hidden" id="sk-drawer" aria-label="Sterowanie NEXUS Live">
           <div class="sk-row sk-between">
             <div class="sk-meta">
               <span class="sk-ws-badge" id="ws-badge" data-status="disconnected">DISCONNECTED</span>
               <span id="provider-badge">local / —</span>
               <span class="sk-spend" id="spend-badge">$0.00</span>
+            </div>
+            <div class="sk-meta" id="engine-meta-row" style="font-size:10px;opacity:0.85;">
+              <span id="engine-badge">STT: — · TTS: —</span>
+              <span id="handoff-task-badge" class="hidden" style="opacity:0.65;"></span>
             </div>
             <div class="sk-row">
               <button type="button" class="sk-btn hidden" id="btn-retry">Ponów</button>
@@ -45,6 +51,14 @@
             <input id="text-input" class="sk-input" type="text" placeholder="Napisz do NEXUS…" autocomplete="off" />
             <button type="submit" class="sk-btn sk-btn-primary" id="btn-send">Wyślij</button>
           </form>
+
+          <div class="sk-row">
+            <select id="live-mode" class="sk-select" aria-label="Tryb rozmowy NEXUS Live" style="width:100%;">
+              <option value="local" selected>Lokalny (Whisper + Instant + Edge)</option>
+              <option value="gemini_live_1">Gemini Live 1 (PL, Native Audio)</option>
+              <option value="gemini_live_duplex_1">Gemini Live Duplex 1 (Full-Duplex beta, najlepszy w EN)</option>
+            </select>
+          </div>
 
           <div class="sk-grid">
             <button type="button" class="sk-btn" id="btn-mic" aria-pressed="false">Mikrofon: OFF</button>
@@ -101,6 +115,9 @@
     <script src="skydiveState.js"></script>
     <script src="skydiveMascot.js"></script>
     <script src="skydiveWsClient.js"></script>
+    <script src="liveTinyAsr.js"></script>
+    <script src="liveAudioEngine.js"></script>
+    <script src="liveViewHelpers.js"></script>
     <script src="live.js"></script>
   </body>
 </html>

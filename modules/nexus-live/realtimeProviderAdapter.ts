@@ -17,8 +17,10 @@ export interface RealtimeProviderTelemetry {
 
 export type RealtimeProviderEvent =
   | { type: 'connected'; modelId: string }
+  | { type: 'input.transcript'; text: string }
   | { type: 'text.delta'; text: string }
   | { type: 'audio.delta'; dataBase64: string; mimeType: string }
+  | { type: 'tool.call'; id: string; name: string; args: Record<string, unknown> }
   | { type: 'turn.complete' }
   | { type: 'interrupted'; reason: string }
   | { type: 'disconnected'; reason: string }
@@ -27,6 +29,9 @@ export type RealtimeProviderEvent =
 export interface RealtimeConnectOptions {
   config: LiveSessionConfig;
   modelId?: string;
+  languageCode?: string;
+  voiceName?: string;
+  functionDeclarations?: Array<Record<string, unknown>>;
   currentSessionSpendUsd: number;
   systemInstruction?: string;
   onEvent: (event: RealtimeProviderEvent) => void;
@@ -43,6 +48,7 @@ export interface RealtimeProviderAdapter {
   sendAudio(pcmBase64: string, sampleRate?: number): Promise<void>;
   sendText(text: string): Promise<void>;
   sendFrame(jpegBase64: string, mimeType?: string): Promise<void>;
+  sendToolResponse?(responses: Array<{ id: string; name: string; response: Record<string, unknown> }>): Promise<void>;
   interrupt(reason?: string): Promise<void>;
   disconnect(reason?: string): Promise<void>;
   getTelemetry(): RealtimeProviderTelemetry;

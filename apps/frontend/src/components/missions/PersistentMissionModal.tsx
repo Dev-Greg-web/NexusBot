@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Clock, Eye, ShieldCheck, Sparkles, X } from 'lucide-react';
 import { createMissionApi, type PersistentExecutionMode, type PersistentMission } from '../../utils/missionsApi';
+import { CheckScriptSection, type CheckScriptFormValue } from './CheckScriptSection';
 
 interface PersistentMissionModalProps {
   agentId?: string;
@@ -75,6 +76,7 @@ export function PersistentMissionModal({ agentId, onClose, onCreated }: Persiste
   const [tokenBudget, setTokenBudget] = useState(100000);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [checkScript, setCheckScript] = useState<CheckScriptFormValue>({ mode: 'disabled' });
 
   const handleModeChange = (next: PersistentExecutionMode) => {
     setExecutionMode(next);
@@ -110,6 +112,7 @@ export function PersistentMissionModal({ agentId, onClose, onCreated }: Persiste
         maxIterations: Math.max(1, Math.min(288, Math.round(maxIterations))),
         tokenBudget: Math.max(1000, Math.min(1_000_000, Math.round(tokenBudget))),
         safeMode: true,
+        checkScript: checkScript.mode !== 'disabled' ? checkScript : undefined,
       });
       onCreated(mission);
       onClose();
@@ -250,6 +253,8 @@ export function PersistentMissionModal({ agentId, onClose, onCreated }: Persiste
             <label className={lblCls}>Adres URL (opcjonalnie)</label>
             <input type="url" value={targetUrl} onChange={(e) => setTargetUrl(e.target.value)} placeholder="http://127.0.0.1:8787/api/health lub https://example.com" className={inputCls} />
           </div>
+
+          <CheckScriptSection value={checkScript} onChange={setCheckScript} />
 
           <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-2.5 text-[11px] text-emerald-100">
             <span className="flex items-center gap-1.5 font-semibold">

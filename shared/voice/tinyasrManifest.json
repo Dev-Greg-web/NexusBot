@@ -1,0 +1,37 @@
+{
+  "engine": "tinyasr",
+  "license": "Apache-2.0",
+  "source": "TelegramMessenger/TinyASR + dkaraush/tinyasr",
+  "repositoryUrl": "https://huggingface.co/TelegramMessenger/TinyASR",
+  "wasmUrl": "https://raw.githubusercontent.com/dkaraush/tinyasr/main/web/tinyasr.wasm",
+  "vadUrl": "https://huggingface.co/TelegramMessenger/TinyASR/resolve/main/models/silero_vad.onnx.gz",
+  "updatedAt": "2026-12-29",
+  "defaultLanguage": "pl-cs-sk",
+  "notes": "Oficjalne lekkie paczki Apache 2.0 + jednowątkowy tinyasr.wasm (bez wymogu COOP/COEP), pobierane na żądanie.",
+  "packs": [
+    {
+      "id": "pl-cs-sk",
+      "label": "Polski / Czeski / Słowacki (TinyASR pl-cs-sk)",
+      "languages": ["pl", "cs", "sk"],
+      "sizeMb": 30,
+      "minBytes": 1000000,
+      "url": "https://huggingface.co/TelegramMessenger/TinyASR/resolve/main/models/pl-cs-sk.tzf.gz",
+      "fallbackUrl": "https://huggingface.co/TelegramMessenger/TinyASR/tree/main/models",
+      "license": "Apache-2.0",
+      "ramMb": 110,
+      "vramMb": 0
+    },
+    {
+      "id": "en-ru-uk",
+      "label": "Angielski / Rosyjski / Ukraiński (TinyASR en-ru-uk)",
+      "languages": ["en", "ru", "uk"],
+      "sizeMb": 32,
+      "minBytes": 1000000,
+      "url": "https://huggingface.co/TelegramMessenger/TinyASR/resolve/main/models/en-ru-uk.tzf.gz",
+      "fallbackUrl": "https://huggingface.co/TelegramMessenger/TinyASR/tree/main/models",
+      "license": "Apache-2.0",
+      "ramMb": 115,
+      "vramMb": 0
+    }
+  ]
+}

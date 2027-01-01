@@ -5,7 +5,8 @@ import { readFile, unlink } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { killProcessTreeSafe } from '../computer-use/processSpawn.ts';
-import { EdgeNeuralTts } from './edgeNeuralTts.ts';
+import { LocalWindowsTts } from './localWindowsTts.ts';
+import { sanitizeSpeechText } from './speechTextSanitizer.ts';
 import type { TtsSpeakResult } from './voiceTypes.ts';
 
 const DEFAULT_PIPER_BIN = 'tools/piper/piper.exe';
@@ -17,7 +18,7 @@ export interface LocalPiperTtsOptions {
   voice?: string;
   sendAudio: (payload: { playbackId: string; mimeType: string; dataBase64: string }) => boolean;
   sendStop: () => void;
-  fallbackTts?: EdgeNeuralTts;
+  fallbackTts?: { isSpeaking(): boolean; notifyPlaybackEnded?(id?: string): void; interrupt(): boolean; speak(text: string, opts?: { voice?: string; rate?: number }): Promise<TtsSpeakResult> };
 }
 
 export class LocalPiperTts {
@@ -25,7 +26,7 @@ export class LocalPiperTts {
   private readonly modelPath: string;
   private readonly sendAudio: LocalPiperTtsOptions['sendAudio'];
   private readonly sendStop: LocalPiperTtsOptions['sendStop'];
-  private readonly fallback: EdgeNeuralTts;
+  private readonly fallback: NonNullable<LocalPiperTtsOptions['fallbackTts']>;
   private activeProcess: ChildProcess | null = null;
   private activePlaybackId: string | null = null;
   private resolvePlayback: ((interrupted: boolean) => void) | null = null;
@@ -35,11 +36,7 @@ export class LocalPiperTts {
     this.modelPath = opts.modelPath ?? path.resolve(process.cwd(), DEFAULT_PIPER_MODEL);
     this.sendAudio = opts.sendAudio;
     this.sendStop = opts.sendStop;
-    this.fallback = opts.fallbackTts ?? new EdgeNeuralTts({
-      voice: opts.voice,
-      sendAudio: opts.sendAudio,
-      sendStop: opts.sendStop,
-    });
+    this.fallback = opts.fallbackTts ?? new LocalWindowsTts({ voice: opts.voice });
   }
 
   isSpeaking(): boolean {
@@ -55,7 +52,7 @@ export class LocalPiperTts {
       resolve?.(false);
       return;
     }
-    this.fallback.notifyPlaybackEnded(playbackId);
+    this.fallback.notifyPlaybackEnded?.(playbackId);
   }
 
   interrupt(): boolean {
@@ -78,13 +75,7 @@ export class LocalPiperTts {
   }
 
   async speak(text: string, opts?: { voice?: string; rate?: number }): Promise<TtsSpeakResult> {
-    const cleanText = text
-      .replace(/https?:\/\/\S+/gi, '')
-      .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, '')
-      .replace(/\s+/g, ' ')
-      .trim();
-    text = cleanText;
-    const clean = text.trim();
+    const clean = sanitizeSpeechText(text);
     if (!clean) {
       return { ok: true, voice: 'piper', latencyMs: 0, durationMs: 0, interrupted: false };
     }

@@ -55,8 +55,14 @@
       estimatedSpendUsd: 0,
       visionMode: 'on_demand',
       costPolicyMode: 'FREE_ONLY',
+      conversationMode: 'local',
       privacyPaused: false,
       desktopConsentGranted: false,
+      activeSttEngine: 'tinyasr',
+      activeSttLanguage: 'pl',
+      activeTtsEngine: 'edge',
+      activeTtsVoice: 'pl-PL-ZofiaNeural',
+      activeHandoffTaskId: null,
       lastError: null,
       cards: [],
       streamingCardId: null,
@@ -132,8 +138,14 @@
       state.provider = snap.activeProvider || 'local';
       state.model = snap.activeModel || '—';
       state.estimatedSpendUsd = Number(snap.estimatedSpendUsd || 0);
+      if (snap.activeSttEngine) state.activeSttEngine = snap.activeSttEngine;
+      if (snap.activeSttLanguage) state.activeSttLanguage = snap.activeSttLanguage;
+      if (snap.activeTtsEngine) state.activeTtsEngine = snap.activeTtsEngine;
+      if (snap.activeTtsVoice) state.activeTtsVoice = snap.activeTtsVoice;
+      state.activeHandoffTaskId = snap.activeHandoffTaskId || null;
       if (snap.config) {
         state.costPolicyMode = snap.config.costPolicyMode || state.costPolicyMode;
+        state.conversationMode = snap.config.conversationMode || state.conversationMode;
         state.visionMode = snap.config.visionMode || state.visionMode;
         state.privacyPaused = Boolean(snap.config.visionPrivacyPaused);
       }
@@ -165,27 +177,13 @@
       }
       if (type === 'transcript' && msg.entry?.text) {
         const role = msg.entry.role || 'assistant';
-        if (role === 'user') {
-          state.thinking = true;
-          addCard('user', msg.entry.text, { kind: msg.entry.source || 'message' });
-        } else if (role === 'assistant') {
-          const existing = state.streamingCardId
-            ? state.cards.find((c) => c.id === state.streamingCardId)
-            : null;
-          if (existing) {
-            existing.text = String(msg.entry.text);
-            existing.streaming = false;
-            state.streamingCardId = null;
-          } else {
-            const last = state.cards[state.cards.length - 1];
-            const cleanText = String(msg.entry.text).trim();
-            if (!(last && last.role === 'assistant' && last.text.trim() === cleanText && Date.now() - last.timestamp < 5000)) {
-              addCard('assistant', msg.entry.text, { kind: msg.entry.source || 'message' });
-            }
-          }
-        } else {
-          addCard(role, msg.entry.text, { kind: msg.entry.source || 'message' });
-        }
+        const norm = (s) => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+        const normText = norm(msg.entry.text);
+        const recentDup = state.cards.slice(-3).find((c) => normText && norm(c.text) === normText && Date.now() - c.timestamp < 6000);
+        if (role === 'user') state.thinking = true;
+        const existing = role === 'assistant' && state.streamingCardId ? state.cards.find((c) => c.id === state.streamingCardId) : null;
+        if (existing) { existing.text = String(msg.entry.text); existing.streaming = false; state.streamingCardId = null; }
+        else if (!recentDup) addCard(role, msg.entry.text, { kind: msg.entry.source || 'message' });
         syncMode();
         return getState();
       }
@@ -260,7 +258,7 @@
         return getState();
       }
       if (type === 'handoff.created') {
-        addCard('system', `Delegowano do Orchestratora: ${msg.taskId}`, { kind: 'info' });
+        state.activeHandoffTaskId = msg.taskId || null;
         syncMode();
         return getState();
       }

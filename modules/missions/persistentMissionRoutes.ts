@@ -5,6 +5,7 @@ import { killSwitch } from '../../shared/security/killSwitch.ts';
 import { buildMissionFinalReport, saveMissionReportToVault } from './persistentMissionAuditor.ts';
 import { normalizeExecutionMode, PersistentMissionRepo, type PersistentMissionRecord } from './persistentMissionRepo.ts';
 import { runMissionSingleTick } from './persistentMissionRunner.ts';
+import { runCheckScript, type CheckScriptConfig } from './checkScriptRunner.ts';
 
 type SendJson = (res: ServerResponse, status: number, payload: unknown) => void;
 type ReadJsonBody = (req: IncomingMessage) => Promise<Record<string, unknown>>;
@@ -74,6 +75,13 @@ export async function handlePersistentMissionRoutes(
     return true;
   }
 
+  if (method === 'POST' && pathname === '/api/missions/check-script/test') {
+    const body = await readJsonBody(req);
+    const result = await runCheckScript(body as unknown as CheckScriptConfig, typeof body.prevHash === 'string' ? body.prevHash : null);
+    sendJson(res, result.error === 'unavailable_in_cloud' ? 503 : 200, result);
+    return true;
+  }
+
   if (method === 'POST' && pathname === '/api/missions') {
     const body = await readJsonBody(req);
     const goalPrompt = typeof body.goalPrompt === 'string' ? body.goalPrompt.trim() : '';
@@ -101,9 +109,15 @@ export async function handlePersistentMissionRoutes(
       safeMode: body.safeMode !== false,
     };
 
+    const rawCheckScript = body.checkScript && typeof body.checkScript === 'object' ? (body.checkScript as CheckScriptConfig) : undefined;
     const created = usePg
       ? await getPgRepos().persistentMissions.create(input)
       : new PersistentMissionRepo(getDatabase()).create(input);
+    if (!usePg && rawCheckScript && rawCheckScript.mode && rawCheckScript.mode !== 'disabled') {
+      new PersistentMissionRepo(getDatabase()).update(created.id, {
+        checkpoint: { ...created.checkpoint, checkScript: rawCheckScript },
+      });
+    }
 
     if (!usePg) {
       if (created.executionMode === 'autonomous' && created.intervalMinutes === 0) {

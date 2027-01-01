@@ -1,9 +1,10 @@
 import { MIGRATIONS_PG, type PgMigration } from './migrationSqlPg.ts';
 import { MIGRATIONS_PG_V2 } from './migrationSqlPgV2.ts';
 import { MIGRATIONS_PG_V3 } from './migrationSqlPgV3.ts';
+import { MIGRATIONS_PG_V4 } from './migrationSqlPgV4.ts';
 import { getPostgresPool, type PgPoolLike } from './pgPool.ts';
 
-export const ALL_PG_MIGRATIONS: PgMigration[] = [...MIGRATIONS_PG, ...MIGRATIONS_PG_V2, ...MIGRATIONS_PG_V3];
+export const ALL_PG_MIGRATIONS: PgMigration[] = [...MIGRATIONS_PG, ...MIGRATIONS_PG_V2, ...MIGRATIONS_PG_V3, ...MIGRATIONS_PG_V4];
 
 async function ensurePgMigrationsTable(pool: PgPoolLike): Promise<void> {
   await pool.query(`

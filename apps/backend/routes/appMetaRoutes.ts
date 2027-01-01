@@ -2,6 +2,8 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { getRuntimeConfig } from '../../../shared/config/runtimeMode.ts';
+import { handleAppStudioRoutes } from './appStudioRoutes.ts';
+import { handleInstantCommandsRoutes } from './instantCommandsRoutes.ts';
 
 export interface ChangelogEntry {
   version: string;
@@ -128,6 +130,8 @@ export async function handleAppMetaRoutes(
   res: ServerResponse,
   sendJson: SendJson,
 ): Promise<boolean> {
+  if (await handleAppStudioRoutes(method, pathname, _req, res, sendJson)) return true;
+  if (await handleInstantCommandsRoutes(method, pathname, _req, res, sendJson)) return true;
   if (method !== 'GET' || pathname !== '/api/app/version') return false;
   sendJson(res, 200, buildAppMetaPayload());
   return true;

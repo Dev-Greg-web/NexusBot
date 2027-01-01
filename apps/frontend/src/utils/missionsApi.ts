@@ -99,6 +99,12 @@ export interface CreateMissionPayload {
   tokenBudget?: number;
   workspaceBranch?: string;
   safeMode: boolean;
+  checkScript?: {
+    mode: 'disabled' | 'http_json' | 'local_command';
+    url?: string;
+    jsonPath?: string;
+    command?: string;
+  };
 }
 
 export async function listMissionsApi(): Promise<PersistentMission[]> {

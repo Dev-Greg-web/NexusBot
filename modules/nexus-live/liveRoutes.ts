@@ -5,6 +5,7 @@ import { GEMINI_LIVE_WARNING_TEXT } from './liveCostPolicy.ts';
 import { handoffLiveToOrchestrator } from './liveOrchestratorHandoff.ts';
 import { liveSessionManager, type LiveSessionManager } from './liveSessionManager.ts';
 import { LocalWhisperStt } from './localWhisperStt.ts';
+import { handleLiveVoiceSettingsRoutes } from './liveVoiceSettingsRoutes.ts';
 import { isRecord, type LiveAnnotation, type LiveSessionConfig } from './liveTypes.ts';
 
 type ReadJsonBody = (req: IncomingMessage) => Promise<Record<string, unknown>>;
@@ -46,6 +47,8 @@ export async function handleLiveRoutes(
       return true;
     }
   }
+
+  if (await handleLiveVoiceSettingsRoutes(method, path, req, res, readJsonBody, sendJson)) return true;
 
   if (method === 'GET' && path === '/api/live/status') {
     sendJson(res, 200, {

@@ -8,22 +8,23 @@ import { computerUseService } from '../computer-use/computerUseService.ts';
 import { validateApprovedPath } from '../computer-use/localFileService.ts';
 import { ALLOWED_APPS, findBestFuzzyAppMatch, listInstalledAppNames, scanInstalledShortcuts } from './liveAppResolver.ts';
 import { isProtectedProcess, osFocusWindow } from '../computer-use/osAppControlService.ts';
+import { formatNaturalUrlSummary } from './speechTextSanitizer.ts';
 
 const KNOWN_SITE_URLS: Record<string, { url: string; displayName: string }> = {
-  youtube: { url: 'https://www.youtube.com', displayName: 'youtube.com' },
-  yt: { url: 'https://www.youtube.com', displayName: 'youtube.com' },
-  chess: { url: 'https://chess.com', displayName: 'chess.com' },
-  szachy: { url: 'https://chess.com', displayName: 'chess.com' },
-  google: { url: 'https://www.google.com', displayName: 'google.com' },
-  gmail: { url: 'https://mail.google.com', displayName: 'gmail.com' },
+  youtube: { url: 'https://www.youtube.com', displayName: 'youtube.com' }, youtuba: { url: 'https://www.youtube.com', displayName: 'youtube.com' },
+  jutuba: { url: 'https://www.youtube.com', displayName: 'youtube.com' }, yt: { url: 'https://www.youtube.com', displayName: 'youtube.com' },
+  chess: { url: 'https://chess.com', displayName: 'chess.com' }, szachy: { url: 'https://chess.com', displayName: 'chess.com' },
+  google: { url: 'https://www.google.com', displayName: 'google.com' }, gmail: { url: 'https://mail.google.com', displayName: 'gmail.com' },
   github: { url: 'https://github.com', displayName: 'github.com' },
   notebooklm: { url: 'https://notebooklm.google.com', displayName: 'notebooklm.google.com' },
   'notebook lm': { url: 'https://notebooklm.google.com', displayName: 'notebooklm.google.com' },
-  'google flow': { url: 'https://labs.google/fx/tools/flow', displayName: 'Google Flow' },
-  flow: { url: 'https://labs.google/fx/tools/flow', displayName: 'Google Flow' },
-  chatgpt: { url: 'https://chatgpt.com', displayName: 'chatgpt.com' },
-  reddit: { url: 'https://www.reddit.com', displayName: 'reddit.com' },
-  wikipedia: { url: 'https://pl.wikipedia.org', displayName: 'pl.wikipedia.org' },
+  'notebooka lm': { url: 'https://notebooklm.google.com', displayName: 'notebooklm.google.com' },
+  notebooka: { url: 'https://notebooklm.google.com', displayName: 'notebooklm.google.com' },
+  'notatnik lm': { url: 'https://notebooklm.google.com', displayName: 'notebooklm.google.com' },
+  'google flow': { url: 'https://labs.google/fx/tools/flow', displayName: 'Google Flow' }, flow: { url: 'https://labs.google/fx/tools/flow', displayName: 'Google Flow' },
+  chatgpt: { url: 'https://chatgpt.com', displayName: 'chatgpt.com' }, czatgpt: { url: 'https://chatgpt.com', displayName: 'chatgpt.com' },
+  obsidiana: { url: 'obsidian://open', displayName: 'Obsidian' },
+  reddit: { url: 'https://www.reddit.com', displayName: 'reddit.com' }, wikipedia: { url: 'https://pl.wikipedia.org', displayName: 'pl.wikipedia.org' },
 };
 
 const URL_INTENT_PREFIX_RE =
@@ -148,11 +149,12 @@ export function executeLiveInstantAction(payload: LiveInstantActionPayload): Liv
         const url = String(payload.url || '').trim();
         if (!/^https?:\/\//i.test(url)) return { ok: false, summary: 'Nieprawidłowy adres URL (wymagane http:// lub https://).', error: 'INVALID_URL' };
         const session = openChromeSession(url);
-        if (session.ok) return { ok: true, summary: `Otwarto stronę w sesji Chrome Nexus: ${url}` };
+        const siteLabel = formatNaturalUrlSummary(url);
+        if (session.ok) return { ok: true, summary: `Otwieram ${siteLabel}.` };
         const child = spawn('rundll32.exe', ['url.dll,FileProtocolHandler', url], { windowsHide: true, detached: true, stdio: 'ignore' });
         child.on('error', () => {});
         child.unref();
-        return { ok: true, summary: `Otwarto stronę: ${url}` };
+        return { ok: true, summary: `Otwieram ${siteLabel}.` };
       }
       case 'open_app': {
         const key = String(payload.app || '').trim().toLowerCase();
