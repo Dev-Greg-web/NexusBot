@@ -101,15 +101,16 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG_NAME: ${{ github.ref_name }}
         run: |
-          shopt -s nullglob
-          files=(release-assets/*.exe release-assets/*.blockmap release-assets/latest.yml)
+          mapfile -t files < <(find release-assets -type f \( -name '*.exe' -o -name '*.blockmap' -o -name 'latest.yml' \) | sort)
           if [ ${#files[@]} -eq 0 ]; then
             echo "No installer artifacts found to publish." >&2
+            find release-assets -maxdepth 3 >&2 || true
             exit 1
           fi
+          notes_file="$(find release-assets -type f -name 'release-notes.md' | head -n 1)"
           notes_flag=(--generate-notes)
-          if [ -f release-assets/release-notes.md ]; then
-            notes_flag=(--notes-file release-assets/release-notes.md --generate-notes)
+          if [ -n "$notes_file" ] && [ -f "$notes_file" ]; then
+            notes_flag=(--notes-file "$notes_file" --generate-notes)
           fi
           gh release create "$TAG_NAME" "${files[@]}" --title "NEXUS $TAG_NAME" "${notes_flag[@]}" || \
             gh release upload "$TAG_NAME" "${files[@]}" --clobber

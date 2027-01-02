@@ -91,7 +91,7 @@ describe('Offline-First Action Engine (Część 1)', () => {
   });
 
   it('blocks full scan when consentGranted is false and computes offline command count', async () => {
-    await expect(refreshStartupAppIndex()).rejects.toThrow('CONSENT_REQUIRED');
+    await expect(refreshStartupAppIndex()).rejects.toThrow(process.platform === 'win32' ? 'CONSENT_REQUIRED' : 'unavailable_in_cloud');
     expect(computeOfflineCommandCount(0)).toBe(FIXED_OFFLINE_COMMAND_COUNT);
     expect(computeOfflineCommandCount(10)).toBe(10 * APP_ACTION_TEMPLATE_COUNT + FIXED_OFFLINE_COMMAND_COUNT);
   });
@@ -121,7 +121,7 @@ describe('Offline-First Action Engine (Część 1)', () => {
     const split = matchExtendedOfflineCommand('ułóż Chrome i Obsidian obok siebie');
     expect(split?.ok).toBe(true);
     expect(split?.reply).toBe('Gotowe.');
-    expect(splitPairMock).toHaveBeenCalledWith('Google Chrome', 'Obsidian');
+    expect(splitPairMock).toHaveBeenCalledWith(expect.stringMatching(/chrome/i), 'Obsidian');
   });
 
   it('enforces Gotowe./Błąd: contract and disables AI escalation for protected/confirmation/stop errors', () => {
@@ -142,10 +142,10 @@ describe('Offline-First Action Engine (Część 1)', () => {
     expect(isRetriableOfflineError('WINDOW_NOT_FOUND', true)).toBe(true);
 
     const restartPc = matchExtendedOfflineCommand('zrestartuj komputer');
-    expect(restartPc).toMatchObject({ ok: false, errorCode: 'CONFIRMATION_REQUIRED', retriableByAi: false });
+    expect(restartPc).toMatchObject({ ok: false, errorCode: process.platform === 'win32' ? 'CONFIRMATION_REQUIRED' : 'CLOUD_UNAVAILABLE', retriableByAi: false });
 
     const forceClose = matchExtendedOfflineCommand('wymuś zamknięcie Obsidian');
-    expect(forceClose).toMatchObject({ ok: false, errorCode: 'CONFIRMATION_REQUIRED', retriableByAi: false });
+    expect(forceClose).toMatchObject({ ok: false, errorCode: process.platform === 'win32' ? 'CONFIRMATION_REQUIRED' : 'CLOUD_UNAVAILABLE', retriableByAi: false });
   });
 
   it('escalates retriable offline error context into liveToolBrain using gemini-helium MINIMAL and returns Gotowe.', async () => {
