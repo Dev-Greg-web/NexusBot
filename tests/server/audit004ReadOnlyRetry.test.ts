@@ -4,11 +4,13 @@ import { SqliteAgentRepository } from '../../shared/database/repositories/sqlite
 import { SqliteTaskRepository } from '../../modules/tasks/sqliteTaskRepo.ts';
 import { runSingleTask } from '../../modules/tasks/taskWorkerExecution.ts';
 import * as computerUseLoop from '../../modules/computer-use/computerUseLoop.ts';
+import * as computerUseToolDiscovery from '../../modules/computer-use/computerUseToolDiscovery.ts';
 import * as router from '../../modules/router/router.ts';
 
 describe('AUDIT-004: read-only tools must not set toolDispatchStarted and block safe retry', () => {
   beforeEach(() => {
     initDatabase(':memory:');
+    vi.spyOn(computerUseToolDiscovery, 'ensureDeskMcpReadyForGuiTask').mockResolvedValue({ ready: true });
   });
 
   afterEach(() => {
