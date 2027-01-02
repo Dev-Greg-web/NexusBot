@@ -33,7 +33,7 @@ describe('API & Smart Router Regression', () => {
     const base = await startTestServer();
     const health = await (await fetch(`${base}/api/health`)).json() as { ok: boolean; db: { schemaVersion: number; journalMode: string }; scheduler: { running: boolean } };
     expect(health.ok).toBe(true);
-    expect(health.db.schemaVersion).toBe(26);
+    expect(health.db.schemaVersion).toBe(27);
     expect(health.db.journalMode).toBe('wal');
     expect(typeof health.scheduler.running).toBe('boolean');
 
