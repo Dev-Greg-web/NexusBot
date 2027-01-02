@@ -23,7 +23,7 @@ import { killSwitch } from '../../shared/security/killSwitch.ts';
 export function getUserProfileDir(): string {
   const home = os.homedir();
   try {
-    return existsSync(home) ? realpathSync(home) : path.resolve(home);
+    return existsSync(home) ? realpathSync.native(home) : path.resolve(home);
   } catch {
     return path.resolve(home);
   }
@@ -37,7 +37,7 @@ export function getSuggestedUserDirs(): string[] {
     const candidate = path.join(home, name);
     if (existsSync(candidate)) {
       try {
-        unique.add(realpathSync(candidate));
+        unique.add(realpathSync.native(candidate));
       } catch {
         unique.add(path.resolve(candidate));
       }
@@ -57,7 +57,7 @@ export function getDefaultApprovedDirs(): string[] {
   for (const dir of candidates) {
     if (existsSync(dir)) {
       try {
-        unique.add(realpathSync(dir));
+        unique.add(realpathSync.native(dir));
       } catch {
         unique.add(path.resolve(dir));
       }
@@ -152,7 +152,7 @@ function canonicalizeTargetPath(rawPath: string): string {
   let base = cursor;
   if (existsSync(cursor)) {
     try {
-      base = realpathSync(cursor);
+      base = realpathSync.native(cursor);
     } catch {
       try {
         if (lstatSync(cursor).isSymbolicLink()) {

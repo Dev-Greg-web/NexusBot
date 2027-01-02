@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -64,7 +64,7 @@ describe('Etap 4: Win32 Direct Control (koffi) + Polish & Custom Instant Command
   });
 
   it('createFolderStructureFast expands {{YYYY-MM-DD}} and creates folders on disk quickly', () => {
-    const tmpBase = mkdtempSync(path.join(os.tmpdir(), 'nexus-etap4-folders-'));
+    const tmpBase = realpathSync.native(mkdtempSync(path.join(os.tmpdir(), 'nexus-etap4-folders-')));
     try {
       const res = createFolderStructureFast(
         tmpBase,

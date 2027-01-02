@@ -29,7 +29,7 @@ describe('Offline-First Action Engine (Część 2)', () => {
   const origMode = process.env.NEXUS_RUNTIME_MODE;
 
   beforeEach(() => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-part2-'));
+    tmpDir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-part2-')));
     writeClipMock.mockClear();
     writeClipMock.mockReturnValue(true);
     killSwitch.release();
